@@ -340,8 +340,10 @@ public sealed class DisplayOwnershipSafetyTests
         var physical = Monitor(@"\\.\DISPLAY1", primary: true);
         rig.Desktop.Add(physical);
         bool gap = false;
-        bool omittedOnce = false;
-        rig.ActiveSnapshot = () => gap && !omittedOnce ? (omittedOnce = true, (IReadOnlyList<MonitorSnapshot>)[]).Item2 : rig.Desktop.ToArray();
+        int gapSamples = 0;
+        rig.ActiveSnapshot = () => gap && gapSamples++ < 2
+            ? rig.Desktop.Where(m => m.Cherry is not null).Select(m => m with { IsPrimary = true }).ToArray()
+            : rig.Desktop.ToArray();
         rig.AttachAs = target =>
         {
             rig.Desktop.Add(Monitor(@"\\.\DISPLAY80", target));

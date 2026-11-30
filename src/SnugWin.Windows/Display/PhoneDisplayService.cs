@@ -133,25 +133,27 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         _lastModesetAt = DateTimeOffset.Now;
     }
 
-    private async Task EnsureNonCherryIntactAsync(IReadOnlyList<(uint StableId, bool IsPrimary)> baseline, CancellationToken ct)
+    private async Task<IReadOnlyList<MonitorSnapshot>> EnsureNonCherryIntactAsync(
+        IReadOnlyList<(uint StableId, bool IsPrimary)> baseline, IReadOnlyList<MonitorSnapshot> active, CancellationToken ct)
     {
-        if (baseline.Count == 0) return;
+        if (baseline.Count == 0) return active;
         var confirmation = _timeout < DisplayLossConfirmation ? _timeout : DisplayLossConfirmation;
-        foreach (var (stableId, wasPrimary) in baseline)
+        var timer = Stopwatch.StartNew();
+        while (true)
         {
-            var timer = Stopwatch.StartNew();
-            while (true)
+            ct.ThrowIfCancellationRequested();
+            var activeIds = active.Where(m => m.Cherry is null).Select(m => m.StableId).ToHashSet();
+            if (baseline.All(display => activeIds.Contains(display.StableId))) return active;
+            var remaining = confirmation - timer.Elapsed;
+            if (remaining <= TimeSpan.Zero)
             {
-                ct.ThrowIfCancellationRequested();
-                var activeIds = _topology.Active().Where(m => m.Cherry is null).Select(m => m.StableId).ToHashSet();
-                if (activeIds.Contains(stableId)) break;
-                var remaining = confirmation - timer.Elapsed;
-                if (remaining <= TimeSpan.Zero)
-                    throw Failed(wasPrimary
-                        ? "建屏过程中原主显示器脱离活动桌面，已中止以保护桌面输出"
-                        : "建屏过程中原有非 Cherry 显示器脱离活动桌面，已中止", isSafetyAbort: true);
-                await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+                bool primaryMissing = baseline.Any(display => display.IsPrimary && !activeIds.Contains(display.StableId));
+                throw Failed(primaryMissing
+                    ? "建屏过程中原主显示器脱离活动桌面，已中止以保护桌面输出"
+                    : "建屏过程中原有非 Cherry 显示器脱离活动桌面，已中止", isSafetyAbort: true);
             }
+            await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+            active = _topology.Active();
         }
     }
 
@@ -293,9 +295,9 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             _unconfirmed.Remove(proof.DriverId);
             _ownership.Record(proof);
             await WaitForDesktopAsync(proof, fit, baselineNonCherry, ct).ConfigureAwait(false);
-            await EnsureNonCherryIntactAsync(baselineNonCherry, ct).ConfigureAwait(false);
+            await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
             await ApplyWidthAsync(proof, fit, fit.BaseWidth, ct).ConfigureAwait(false);
-            await EnsureNonCherryIntactAsync(baselineNonCherry, ct).ConfigureAwait(false);
+            await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             _ready[monitor.Id] = new(
                 proof,
@@ -379,28 +381,33 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         string? attachedName = null;
         var sinceAttempt = Stopwatch.StartNew();
         bool attempted = false;
-        MonitorSnapshot? Observe()
-        {
-            var online = _topology.Online(target, attachedName);
-            if (online is not null) return online;
-            if (attachedName is not null) return null;
-            if (attempted && sinceAttempt.ElapsedMilliseconds < 1500) return null;
-            attempted = true;
-            sinceAttempt.Restart();
-            attachedName = _topology.Attach(target, w, h);
-            return attachedName is null ? null : _topology.Online(target, attachedName);
-        }
         await ThrottleModesetAsync(ct).ConfigureAwait(false);
-        if (await PollAsync(Observe, _timeout, ct).ConfigureAwait(false) is null)
+        var timer = Stopwatch.StartNew();
+        while (true)
         {
-            await EnsureNonCherryIntactAsync(baselineNonCherry, ct).ConfigureAwait(false);
-            var activeCherry = _topology.Active()
-                .Where(m => m.Cherry is not null)
-                .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}")
-                .ToArray();
-            Log.Warn($"Cherry 手机屏 #{target.DriverId} 桌面上线超时（attachedName={attachedName ?? "null"}, activeCherry=[{string.Join(";", activeCherry)}]）");
-            throw new PhoneScreenException(PhoneScreenErrorKind.NeverOnline);
+            ct.ThrowIfCancellationRequested();
+            var active = await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
+            var online = active.FirstOrDefault(m => m.Cherry == target);
+            if (online is not null && online.HasDedicatedTarget && !online.IsPrimary
+                && (attachedName is null || online.DeviceName.Equals(attachedName, StringComparison.OrdinalIgnoreCase))) return;
+            if (timer.Elapsed >= _timeout) break;
+            if (attachedName is null && (!attempted || sinceAttempt.ElapsedMilliseconds >= 1500))
+            {
+                attempted = true;
+                sinceAttempt.Restart();
+                attachedName = _topology.Attach(target, w, h);
+            }
+            var remaining = _timeout - timer.Elapsed;
+            if (remaining > TimeSpan.Zero)
+                await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
         }
+        await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
+        var activeCherry = _topology.Active()
+            .Where(m => m.Cherry is not null)
+            .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}")
+            .ToArray();
+        Log.Warn($"Cherry 手机屏 #{target.DriverId} 桌面上线超时（attachedName={attachedName ?? "null"}, activeCherry=[{string.Join(";", activeCherry)}]）");
+        throw new PhoneScreenException(PhoneScreenErrorKind.NeverOnline);
     }
 
     public async Task<bool> ReshapeAsync(uint displayId, ScreenFit fit, CancellationToken ct = default)
