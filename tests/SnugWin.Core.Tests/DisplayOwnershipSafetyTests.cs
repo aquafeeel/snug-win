@@ -317,7 +317,7 @@ public sealed class DisplayOwnershipSafetyTests
     [Fact]
     public async Task Create_AbortsSafety_WhenPreexistingPhysicalPrimaryDisappears()
     {
-        var rig = new DisplayOwnershipFixture();
+        var rig = new DisplayOwnershipFixture { Timeout = TimeSpan.FromMilliseconds(500) };
         var physical = Monitor(@"\\.\DISPLAY1", primary: true);
         rig.Desktop.Add(physical);
         rig.AttachAs = target =>
@@ -331,5 +331,26 @@ public sealed class DisplayOwnershipSafetyTests
         var ex = await Assert.ThrowsAsync<PhoneScreenException>(() => svc.CreateAsync(Fit));
         Assert.True(ex.IsSafetyAbort);
         Assert.Null(svc.FitOf(0));
+    }
+
+    [Fact]
+    public async Task Create_ToleratesBriefTopologyGap_WhenPhysicalPrimaryReturns()
+    {
+        var rig = new DisplayOwnershipFixture { Timeout = TimeSpan.FromMilliseconds(500) };
+        var physical = Monitor(@"\\.\DISPLAY1", primary: true);
+        rig.Desktop.Add(physical);
+        bool gap = false;
+        bool omittedOnce = false;
+        rig.ActiveSnapshot = () => gap && !omittedOnce ? (omittedOnce = true, (IReadOnlyList<MonitorSnapshot>)[]).Item2 : rig.Desktop.ToArray();
+        rig.AttachAs = target =>
+        {
+            rig.Desktop.Add(Monitor(@"\\.\DISPLAY80", target));
+            gap = true;
+            return @"\\.\DISPLAY80";
+        };
+
+        var svc = rig.Service();
+        Assert.Equal(0u, await svc.CreateAsync(Fit));
+        Assert.NotNull(svc.FitOf(0));
     }
 }
