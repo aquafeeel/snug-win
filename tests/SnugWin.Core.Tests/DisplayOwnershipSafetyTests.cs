@@ -355,4 +355,39 @@ public sealed class DisplayOwnershipSafetyTests
         Assert.Equal(0u, await svc.CreateAsync(Fit));
         Assert.NotNull(svc.FitOf(0));
     }
+
+    [Theory]
+    [InlineData("offline")]
+    [InlineData("primary")]
+    public async Task Create_RollsBack_WhenTargetIsNotReadyAfterPhysicalDisplayRecovery(string failure)
+    {
+        var rig = new DisplayOwnershipFixture { Timeout = TimeSpan.FromMilliseconds(500) };
+        var physical = Monitor(@"\\.\DISPLAY1", primary: true);
+        rig.Desktop.Add(physical);
+        int postScaleSamples = 0;
+        rig.ActiveSnapshot = () =>
+        {
+            if (rig.Writes.Count < 2) return rig.Desktop.ToArray();
+            return postScaleSamples++ switch
+            {
+                0 => rig.Desktop.ToArray(),
+                1 => rig.Desktop.Where(m => m.Cherry is not null).ToArray(),
+                _ when failure == "offline" => rig.Desktop.Where(m => m.Cherry is null).ToArray(),
+                _ => rig.Desktop.Select(m => m.Cherry is null ? m with { IsPrimary = false } : m with { IsPrimary = true }).ToArray()
+            };
+        };
+        rig.AttachAs = target =>
+        {
+            rig.Desktop.Add(Monitor(@"\\.\DISPLAY80", target));
+            return @"\\.\DISPLAY80";
+        };
+        var svc = rig.Service();
+
+        var ex = await Assert.ThrowsAsync<PhoneScreenException>(() => svc.CreateAsync(Fit));
+
+        Assert.Equal(PhoneScreenErrorKind.CreateFailed, ex.Kind);
+        Assert.Null(svc.FitOf(0));
+        if (failure == "offline") Assert.Equal([0u], rig.Removes);
+        else Assert.Empty(rig.Removes);
+    }
 }
