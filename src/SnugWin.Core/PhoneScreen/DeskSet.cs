@@ -23,7 +23,7 @@ public sealed class DeskSet
 
     private readonly Dictionary<string, PhoneDesk> _desks = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ScreenWish> _wishes = new();
-    private bool _remote;
+    private volatile bool _remote;
     private int _defaultZoom;
 
     public event Action? StateChanged;
@@ -158,7 +158,8 @@ public sealed class DeskSet
             if (!_desks.TryGetValue(wish.Id, out var desk)) continue;
             await desk.EndSessionKeepScreenAsync();
         }
-        foreach (var desk in _desks.Values)
+        if (_remote) return;
+        foreach (var desk in _desks.Values.ToList())
             desk.DismissNotice();
     }
 

@@ -112,7 +112,7 @@ public sealed class PhoneDesk
 
     private PhoneDeskState _state = new();
     private bool _wanted;
-    private bool _remote;
+    private volatile bool _remote;
     private bool _prepared;
     private (uint Id, double BornAt)? _display;
     private Retiring? _retiring;

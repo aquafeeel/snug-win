@@ -122,7 +122,14 @@ public sealed class KeepScreensReadyTests : IDisposable
         public int ZoomDeltaTotal { get; private set; }
         public double MinLogicalWidth { get; set; }
 
-        public Task<bool> ExistsAsync(WindowKey window) => Task.FromResult(Frames.ContainsKey(window));
+        public Func<Task>? BeforeExistsAsync { get; set; }
+
+        public async Task<bool> ExistsAsync(WindowKey window)
+        {
+            if (BeforeExistsAsync is { } hook)
+                await hook();
+            return Frames.ContainsKey(window);
+        }
         public Task<bool> IsShownAsync(WindowKey window) => Task.FromResult(Frames.ContainsKey(window));
         public Task<WindowLook?> LookAsync(WindowKey window) =>
             Task.FromResult(Frames.TryGetValue(window, out var r) ? new WindowLook(r) : null);
@@ -458,9 +465,29 @@ public sealed class KeepScreensReadyTests : IDisposable
         desks.Pull(ScreenConfig.LegacyPhoneId, new WindowInfo(winKey, "App", "App.exe", "Win"));
         await desks.IdleAsync();
 
-        // Transition remote off then immediately back on before lane executes EndSessionAsync
-        desks.SetRemote(false);
-        desks.SetRemote(true);
+        var laneEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseLane = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        windows.BeforeExistsAsync = async () =>
+        {
+            laneEntered.TrySetResult();
+            await releaseLane.Task;
+        };
+
+        // Deterministically hold the shared SerialLane so EndSessionAsync is guaranteed to be queued
+        // while SetRemote(false) -> SetRemote(true) executes, avoiding ThreadPool Task.Yield timing races.
+        try
+        {
+            desks.VerifyPlacement();
+            await laneEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            desks.SetRemote(false);
+            desks.SetRemote(true);
+        }
+        finally
+        {
+            windows.BeforeExistsAsync = null;
+            releaseLane.TrySetResult();
+        }
         await desks.IdleAsync();
 
         // Cleanup aborted -> placed window remains on the prepared screen

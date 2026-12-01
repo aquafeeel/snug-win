@@ -270,7 +270,7 @@ public sealed class UpstreamV27SyncTests : IDisposable
 
         desk.SetRemote(true);
         desk.SetWanted(true);
-        await Task.Delay(120);
+        await desk.IdleAsync();
         Assert.Equal(PhoneScreenPhase.Ready, desk.State.ScreenPhase);
 
         var key = new WindowKey(202, 7777);
@@ -278,7 +278,7 @@ public sealed class UpstreamV27SyncTests : IDisposable
         var info = new WindowInfo(key, "Notepad", "notepad.exe", "notes.txt", false);
 
         desk.Pull(info);
-        await Task.Delay(120);
+        await desk.IdleAsync();
 
         Assert.Equal(key, desk.State.Placed?.Window.Key);
         // Should have: 1) initial jump to 3000 (failed), 2) relay onto MainArea (0..1920), 3) retry to 3000 (succeeded)

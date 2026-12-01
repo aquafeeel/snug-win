@@ -330,7 +330,7 @@ public sealed class MultiScreenSyncTests : IDisposable
 
         desks.SetRemote(true);
         desks.SetWishes(wishes);
-        await Task.Delay(120);
+        await desks.IdleAsync();
 
         string idA = wishes[0].Id;
         string idB = wishes[1].Id;
@@ -343,14 +343,14 @@ public sealed class MultiScreenSyncTests : IDisposable
         var winInfo = new WindowInfo(key, "Windows Terminal", "WindowsTerminal.exe", "snug-win", false);
 
         desks.Pull(idA, winInfo);
-        await Task.Delay(120);
+        await desks.IdleAsync();
         Assert.Equal(key, desks.StateOf(idA)?.Placed?.Window.Key);
         Assert.Null(desks.StateOf(idB)?.Placed);
         Assert.Equal(2, windows.ZoomDeltaTotal);
 
         // Transfer exact same window from screen A to screen B without double-zooming
         desks.Pull(idB, winInfo);
-        await Task.Delay(120);
+        await desks.IdleAsync();
         Assert.Null(desks.StateOf(idA)?.Placed);
         Assert.Equal(key, desks.StateOf(idB)?.Placed?.Window.Key);
         Assert.Equal(2, windows.ZoomDeltaTotal);

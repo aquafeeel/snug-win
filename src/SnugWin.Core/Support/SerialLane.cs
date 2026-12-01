@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SnugWin.Core.Support;
@@ -10,20 +11,20 @@ public sealed class SerialLane
 
     public Task Run(Func<Task> operation)
     {
-        var previous = _tail;
-        var next = ExecuteAsync(previous, operation);
-        _tail = next;
-        return next;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var previous = Interlocked.Exchange(ref _tail, gate.Task);
+        _ = ExecuteAsync(previous, operation, gate);
+        return gate.Task;
     }
 
     public Task RunCoalesced(Func<Task> operation)
     {
-        if (System.Threading.Interlocked.CompareExchange(ref _queuedCoalesced, 1, 0) != 0)
-            return _tail;
+        if (Interlocked.CompareExchange(ref _queuedCoalesced, 1, 0) != 0)
+            return Volatile.Read(ref _tail);
 
         return Run(async () =>
         {
-            System.Threading.Interlocked.Exchange(ref _queuedCoalesced, 0);
+            Interlocked.Exchange(ref _queuedCoalesced, 0);
             await operation().ConfigureAwait(false);
         });
     }
@@ -32,22 +33,37 @@ public sealed class SerialLane
     {
         while (true)
         {
-            var current = _tail;
+            var current = Volatile.Read(ref _tail);
             await current.ConfigureAwait(false);
-            if (ReferenceEquals(_tail, current)) return;
+            if (ReferenceEquals(Volatile.Read(ref _tail), current)) return;
         }
     }
 
-    private static async Task ExecuteAsync(Task previous, Func<Task> operation)
+    private static async Task ExecuteAsync(Task previous, Func<Task> operation, TaskCompletionSource gate)
     {
         try
         {
-            await previous.ConfigureAwait(false);
+            try
+            {
+                await previous.ConfigureAwait(false);
+            }
+            catch
+            {
+                // previous errors shouldn't break subsequent operations
+            }
+            await operation().ConfigureAwait(false);
+            gate.TrySetResult();
         }
-        catch
+        catch (OperationCanceledException oce)
         {
-            // previous errors shouldn't break subsequent operations
+            if (oce.CancellationToken.IsCancellationRequested)
+                gate.TrySetCanceled(oce.CancellationToken);
+            else
+                gate.TrySetCanceled();
         }
-        await operation().ConfigureAwait(false);
+        catch (Exception ex)
+        {
+            gate.TrySetException(ex);
+        }
     }
 }
