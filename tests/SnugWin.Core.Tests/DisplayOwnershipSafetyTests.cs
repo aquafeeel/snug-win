@@ -393,9 +393,60 @@ public sealed class DisplayOwnershipSafetyTests
         else
         {
             Assert.Empty(rig.Removes);
+            Assert.True(svc.HasRetiring(0));
+            int cleanupReads = 0;
+            rig.BeforeStateRead = _ => cleanupReads++;
             targetIsPrimary = false;
             await svc.CleanupOrphansAsync();
             Assert.Equal([0u], rig.Removes);
+            Assert.Equal(1, cleanupReads);
+            Assert.False(svc.HasRetiring(0));
+            rig.BeforeStateRead = null;
+            Assert.Equal(0u, await svc.CreateAsync(Fit));
+            Assert.NotNull(svc.FitOf(0));
         }
+    }
+
+    [Fact]
+    public async Task ReshapeFailure_RestoringOldScreen_ClearsRetiringAndSurvivesOrphanCleanup()
+    {
+        var rig = new DisplayOwnershipFixture { Timeout = TimeSpan.FromMilliseconds(500) };
+        rig.Desktop.Add(Monitor("physical-primary", primary: true));
+        var svc = rig.Service();
+
+        uint id = await svc.CreateAsync(Fit);
+        var oldTarget = Assert.Single(rig.Present);
+        var oldMonitor = rig.Desktop.Single(m => m.Cherry == oldTarget);
+
+        rig.Arrive = arrivedId =>
+        {
+            Assert.Equal(id, arrivedId);
+            rig.Present.Add(oldTarget);
+            rig.Desktop.Add(oldMonitor);
+        };
+        rig.AcceptResolution = false;
+        int reads = 0;
+        rig.BeforeStateRead = _ =>
+        {
+            // Read 1: ReshapeAsync DriverStateSessionAsync
+            // Read 2: RollbackArrivalAsync -> RemoveOwnedAsync -> DriverStateAsync
+            if (++reads == 2) rig.PipeUp = false;
+        };
+
+        Assert.False(await svc.ReshapeAsync(id, new ScreenFit(2)));
+        Assert.Equal(2, reads);
+        Assert.False(svc.HasRetiring(id));
+        Assert.Equal(Fit, svc.FitOf(id));
+        Assert.NotNull(svc.BoundsOf(id));
+        Assert.Empty(rig.Removes);
+
+        rig.BeforeStateRead = null;
+        rig.PipeUp = true;
+        await svc.CleanupOrphansAsync();
+
+        Assert.Empty(rig.Removes);
+        Assert.False(svc.HasRetiring(id));
+        Assert.Equal(Fit, svc.FitOf(id));
+        Assert.NotNull(svc.BoundsOf(id));
     }
 }

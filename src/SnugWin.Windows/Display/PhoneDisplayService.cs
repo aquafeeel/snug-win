@@ -59,14 +59,29 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         try
         {
             if (!_isPipeAvailable()) return;
+            var attempted = new HashSet<CherryMonitor>();
             foreach (var receipt in _ownership.All())
             {
                 if (!_ready.ContainsKey(receipt.DriverId))
-                    await RemoveOwnedAsync(receipt, ct).ConfigureAwait(false);
+                {
+                    attempted.Add(receipt);
+                    if (await RemoveOwnedAsync(receipt, ct).ConfigureAwait(false)
+                        && _retiring.TryGetValue(receipt.DriverId, out var retiringTarget)
+                        && retiringTarget == receipt)
+                    {
+                        _retiring.TryRemove(receipt.DriverId, out _);
+                    }
+                }
             }
             foreach (var (id, target) in _retiring.ToArray())
-                if (!_ready.ContainsKey(id) && await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
+            {
+                if (!_ready.ContainsKey(id)
+                    && !attempted.Contains(target)
+                    && await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
+                {
                     _retiring.TryRemove(id, out _);
+                }
+            }
             if (_unconfirmed.Count > 0 || _ownership.PendingAll().Count > 0)
             {
                 var state = await DriverStateAsync(ct).ConfigureAwait(false);
@@ -545,6 +560,8 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         if (!_ready.TryGetValue(displayId, out var screen)) return false;
         return _topology.Active().Any(m => m.Cherry == screen.Target);
     }
+
+    internal bool HasRetiring(uint displayId) => _retiring.ContainsKey(displayId);
 
     private static bool IsVirtualDisplayAdapter(MonitorSnapshot m) =>
         m.Cherry is not null

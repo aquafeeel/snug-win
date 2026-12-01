@@ -76,7 +76,7 @@ public sealed class AppController : ILogSink
     private bool _reentryPillHidden;
     private CapturedImage? _cropWindowImage;
     private string? _screenshotScreenId;
-    private bool _shuttingDown;
+    private volatile bool _shuttingDown;
     private int _sampling;
     private readonly AppUpdateService _updater = new();
     private UpdateCheckResult? _latestUpdate;
@@ -597,25 +597,30 @@ public sealed class AppController : ILogSink
 
     private void ScheduleOrphanCleanup()
     {
-        var cts = new CancellationTokenSource();
+        if (_shuttingDown) return;
+        CancellationTokenSource cts;
         CancellationTokenSource? previous;
         lock (_orphanCleanupGate)
         {
+            if (_shuttingDown) return;
+            cts = new CancellationTokenSource();
             previous = _orphanCleanupCts;
             _orphanCleanupCts = cts;
         }
-        previous?.Cancel();
+        try { previous?.Cancel(); } catch (ObjectDisposedException) { }
         _ = CleanupOrphansAfterDisplayChangeAsync(cts);
     }
 
     private async Task CleanupOrphansAfterDisplayChangeAsync(CancellationTokenSource cts)
     {
+        var token = cts.Token;
         try
         {
-            await Task.Delay(DisplaySettingsChangeDebounce, cts.Token);
-            if (!_shuttingDown) await _displays.CleanupOrphansAsync();
+            await Task.Delay(DisplaySettingsChangeDebounce, token);
+            if (_shuttingDown) return;
+            await _displays.CleanupOrphansAsync(token);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) { Log.Warn($"显示拓扑变化后的遗留屏清理失败：{ex.Message}"); }
         finally
         {
@@ -1756,6 +1761,13 @@ public sealed class AppController : ILogSink
         _shuttingDown = true;
         _tickTimer.Stop();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        CancellationTokenSource? pending;
+        lock (_orphanCleanupGate)
+        {
+            pending = _orphanCleanupCts;
+            _orphanCleanupCts = null;
+        }
+        try { pending?.Cancel(); } catch (ObjectDisposedException) { }
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _touchHook.Dispose();
         await _desks.ShutdownAsync();
