@@ -368,5 +368,38 @@ public sealed class TouchPipelineTests
         // Reset clears preserved dwExtraInfo
         tracker.Reset();
         Assert.Equal(ReplayEchoTracker.FallbackReplayMarker, tracker.CurrentReplayExtraInfo);
+
+        // Switching to a standard dwExtraInfo=0 remote (UU / AskLink) clears stale CSDM marker
+        tracker.ObserveIncomingExtraInfo(crossDeskExtra);
+        Assert.Equal(crossDeskExtra, tracker.CurrentReplayExtraInfo);
+        tracker.ObserveIncomingExtraInfo(0);
+        Assert.Equal(ReplayEchoTracker.FallbackReplayMarker, tracker.CurrentReplayExtraInfo);
+    }
+
+    [Fact]
+    public void TouchHookService_ResolveEffectiveSource_IsolatesCrossDeskFromStandardInjectors()
+    {
+        const int directSlot = 0;
+        const int uuSlot = 1;
+        const int crossDeskSlot = 2;
+        const int askLinkSlot = 3;
+        const nuint csdm = 0x4353444D;
+
+        // CSDM events always route to CrossDesk even if active source is idle/UU/AskLink
+        Assert.Equal(crossDeskSlot, TouchHookService.ResolveEffectiveSource(directSlot, crossDeskSlot, csdm, injected: true, crossDeskMarkerObserved: true));
+        Assert.Equal(crossDeskSlot, TouchHookService.ResolveEffectiveSource(uuSlot, crossDeskSlot, csdm, injected: true, crossDeskMarkerObserved: false));
+        Assert.Equal(crossDeskSlot, TouchHookService.ResolveEffectiveSource(askLinkSlot, crossDeskSlot, csdm, injected: true, crossDeskMarkerObserved: true));
+
+        // Standard injected events (dwExtraInfo == 0) during UU / AskLink / idle NEVER route to CrossDeskTouch
+        Assert.Equal(directSlot, TouchHookService.ResolveEffectiveSource(directSlot, crossDeskSlot, 0, injected: true, crossDeskMarkerObserved: true));
+        Assert.Equal(uuSlot, TouchHookService.ResolveEffectiveSource(uuSlot, crossDeskSlot, 0, injected: true, crossDeskMarkerObserved: true));
+        Assert.Equal(askLinkSlot, TouchHookService.ResolveEffectiveSource(askLinkSlot, crossDeskSlot, 0, injected: true, crossDeskMarkerObserved: true));
+
+        // Once CSDM marker is observed on this host, any dwExtraInfo == 0 event arriving while CrossDesk
+        // is still marked active (e.g. handoff race) falls back to DirectTouch instead of CrossDeskTouch
+        Assert.Equal(directSlot, TouchHookService.ResolveEffectiveSource(crossDeskSlot, crossDeskSlot, 0, injected: true, crossDeskMarkerObserved: true));
+
+        // Physical non-injected mouse never uses CrossDeskTouch
+        Assert.Equal(directSlot, TouchHookService.ResolveEffectiveSource(crossDeskSlot, crossDeskSlot, 0, injected: false, crossDeskMarkerObserved: false));
     }
 }

@@ -15,13 +15,14 @@ internal sealed class Remotes
 {
     public UURemoteAdapter UU { get; } = new();
     public CrossDeskRemoteAdapter CrossDesk { get; } = new();
+    public AskLinkRemoteAdapter AskLink { get; } = new();
     public IReadOnlyList<IRemoteAdapter> All { get; }
     public IReadOnlyList<string> AllProcessNames { get; }
     public IReadOnlyList<Func<ITouchNormalizer>> NormalizerFactories { get; }
 
     public Remotes()
     {
-        All = [UU, CrossDesk];
+        All = [UU, CrossDesk, AskLink];
         AllProcessNames = All
             .SelectMany(a => a.Identity.ProcessNames)
             .Distinct(StringComparer.OrdinalIgnoreCase)

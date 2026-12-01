@@ -7,14 +7,27 @@ namespace SnugWin.Core.Remote;
 
 public sealed record SnugDisplayInfo(uint DisplayId, string? DeviceName, RectD Bounds, DateTimeOffset? OnlineAt = null);
 
+public enum ScreenDiscovery
+{
+    /// <summary>Re-enumerates displays dynamically when added or removed.</summary>
+    Anytime = 0,
+    /// <summary>Enumerates displays once when a connection begins; newly added screens need a reconnect.</summary>
+    PerConnection = 1,
+    /// <summary>Enumerates displays only at app/service startup; newly added screens need a restart.</summary>
+    AtLaunch = 2
+}
+
 public sealed record RemoteIdentity(
     string LogName,
     string DisplayName,
     IReadOnlyList<string> ProcessNames,
-    bool SeesScreensOnlyAtLaunch = false,
+    ScreenDiscovery ScreenDiscovery = ScreenDiscovery.Anytime,
     bool OpensOnMainScreen = false,
     Func<ITouchNormalizer>? NormalizerFactory = null)
 {
+    public bool SeesScreensOnlyAtLaunch => ScreenDiscovery == ScreenDiscovery.AtLaunch;
+    public bool NeedsScreensReady => ScreenDiscovery != ScreenDiscovery.Anytime;
+
     public bool Equals(RemoteIdentity? other) =>
         other is not null && string.Equals(LogName, other.LogName, StringComparison.OrdinalIgnoreCase);
 

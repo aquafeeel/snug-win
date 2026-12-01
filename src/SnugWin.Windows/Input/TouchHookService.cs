@@ -28,6 +28,7 @@ public sealed class TouchHookService : IDisposable
     private TouchPipeline _pipeline = new();
     private int _activeSource;
     private int _crossDeskSourceIndex = -1;
+    private bool _crossDeskMarkerObserved;
     private bool _injectedLeftDown;
     private PointD _injectedLeftDownPoint;
     private long _injectedLeftDownTickMs;
@@ -94,6 +95,7 @@ public sealed class TouchHookService : IDisposable
             _pipeline = new TouchPipeline(_normalizerFactories);
             if (_activeSource < 0 || _activeSource >= _normalizerFactories.Count)
                 _activeSource = 0;
+            _crossDeskMarkerObserved = false;
             _injectedLeftDown = false;
             _heldPressPoint = default;
             _passthroughBrowserChrome = false;
@@ -106,9 +108,30 @@ public sealed class TouchHookService : IDisposable
 
     public void SetActiveSource(int sourceIndex)
     {
+        bool changed = false;
+        bool coasting = false;
+        double? deadline = null;
         lock (_gate)
         {
-            _activeSource = sourceIndex >= 0 && sourceIndex < _normalizerFactories.Count ? sourceIndex : 0;
+            int next = sourceIndex >= 0 && sourceIndex < _normalizerFactories.Count ? sourceIndex : 0;
+            if (next == _activeSource)
+                return;
+            _activeSource = next;
+            _pipeline.Reset();
+            _echoes.Reset();
+            _injectedLeftDown = false;
+            _injectedLeftDownPoint = default;
+            _injectedLeftDownTickMs = 0;
+            _heldPressPoint = default;
+            _passthroughBrowserChrome = false;
+            coasting = _pipeline.IsCoasting;
+            deadline = _pipeline.Deadline;
+            changed = true;
+        }
+        if (changed)
+        {
+            UpdateCoastTimer(coasting);
+            UpdateDeadlineTimer(deadline);
         }
     }
 
@@ -117,7 +140,30 @@ public sealed class TouchHookService : IDisposable
         lock (_gate)
         {
             _crossDeskSourceIndex = sourceIndex > 0 && sourceIndex < _normalizerFactories.Count ? sourceIndex : -1;
+            if (_crossDeskSourceIndex <= 0)
+                _crossDeskMarkerObserved = false;
         }
+    }
+
+    internal static int ResolveEffectiveSource(
+        int activeSource,
+        int crossDeskSourceIndex,
+        nuint extraInfo,
+        bool injected,
+        bool crossDeskMarkerObserved)
+    {
+        if (crossDeskSourceIndex > 0 && extraInfo == CrossDeskExtraInfo)
+            return crossDeskSourceIndex;
+
+        if (crossDeskSourceIndex > 0 && activeSource == crossDeskSourceIndex)
+        {
+            if (!injected)
+                return 0;
+            if (extraInfo != CrossDeskExtraInfo && crossDeskMarkerObserved)
+                return 0;
+        }
+
+        return activeSource;
     }
 
     public void RemoteEnded()
@@ -335,6 +381,9 @@ public sealed class TouchHookService : IDisposable
             if (injected && inRegion)
                 Volatile.Write(ref _lastInjectedActivityUtcTicks, DateTimeOffset.UtcNow.Ticks);
 
+            if (info.dwExtraInfo == CrossDeskExtraInfo)
+                _crossDeskMarkerObserved = true;
+
             _echoes.ObserveIncomingExtraInfo(info.dwExtraInfo);
 
             if (msg == Win32.WM_LBUTTONDOWN)
@@ -410,9 +459,12 @@ public sealed class TouchHookService : IDisposable
 
             double now = Stopwatch.GetElapsedTime(_startTick).TotalSeconds;
             var raw = new PointerEvent(evKind, currentPoint, now);
-            int effectiveSource = _activeSource;
-            if (effectiveSource == 0 && info.dwExtraInfo == CrossDeskExtraInfo && _crossDeskSourceIndex > 0)
-                effectiveSource = _crossDeskSourceIndex;
+            int effectiveSource = ResolveEffectiveSource(
+                _activeSource,
+                _crossDeskSourceIndex,
+                info.dwExtraInfo,
+                injected,
+                _crossDeskMarkerObserved);
             diagSource = effectiveSource;
             step = _pipeline.Take(raw, effectiveSource, _regions, _options);
 
@@ -828,7 +880,7 @@ internal sealed class ReplayEchoTracker
 
     public void ObserveIncomingExtraInfo(nuint extraInfo)
     {
-        if (extraInfo != 0 && extraInfo != FallbackReplayMarker)
+        if (extraInfo != FallbackReplayMarker)
         {
             lock (_gate) _passthroughExtraInfo = extraInfo;
         }

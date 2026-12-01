@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SnugWin.Core.Remote;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
 using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using SnugWin.Core.Touch;
@@ -19,14 +21,14 @@ public sealed class RemoteAdapterSessionTests
         string logName,
         string? displayName = null,
         IReadOnlyList<string>? processNames = null,
-        bool seesScreensOnlyAtLaunch = false,
+        ScreenDiscovery discovery = ScreenDiscovery.Anytime,
         bool opensOnMainScreen = false,
         Func<ITouchNormalizer>? normalizerFactory = null) =>
         new(
             LogName: logName,
             DisplayName: displayName ?? logName,
             ProcessNames: processNames ?? new[] { $"{logName}.exe" },
-            SeesScreensOnlyAtLaunch: seesScreensOnlyAtLaunch,
+            ScreenDiscovery: discovery,
             OpensOnMainScreen: opensOnMainScreen,
             NormalizerFactory: normalizerFactory);
 
@@ -50,7 +52,7 @@ public sealed class RemoteAdapterSessionTests
     [Fact]
     public void RemoteIdentity_EqualityAndHashCodeByLogNameOrdinalIgnoreCase()
     {
-        var a = CreateTestIdentity("CrossDesk", "CrossDesk Desktop", new[] { "CrossDesk.exe" }, seesScreensOnlyAtLaunch: true);
+        var a = CreateTestIdentity("CrossDesk", "CrossDesk Desktop", new[] { "CrossDesk.exe" }, discovery: ScreenDiscovery.AtLaunch);
         var b = CreateTestIdentity("crossdesk", "Different Display", new[] { "other.exe" }, opensOnMainScreen: true);
         var c = CreateTestIdentity("UU", "UU远程");
 
@@ -65,7 +67,7 @@ public sealed class RemoteAdapterSessionTests
     public void RemoteReading_UnseenAndIsBlind_RespectsOwnerAndSnugDisplays()
     {
         var uu = UURemote.Identity;
-        var crossDesk = CreateTestIdentity("CrossDesk", seesScreensOnlyAtLaunch: true);
+        var crossDesk = CreateTestIdentity("CrossDesk", discovery: ScreenDiscovery.AtLaunch);
         var snugDisplays = new HashSet<uint> { 10u, 20u };
 
         var uuReading = Reading(uu, present: true, BaseTime, unreachableDisplays: null);
@@ -286,15 +288,32 @@ public sealed class RemoteAdapterSessionTests
     }
 
     [Fact]
-    public void UURemote_IdentityAndToObservation_PreserveExpectedContract()
+    public void UURemote_CrossDesk_And_AskLink_IdentitiesPreserveExpectedContract()
     {
         Assert.Equal("UU", UURemote.Identity.LogName);
         Assert.Equal("UU远程", UURemote.Identity.DisplayName);
+        Assert.Equal(ScreenDiscovery.Anytime, UURemote.Identity.ScreenDiscovery);
         Assert.False(UURemote.Identity.SeesScreensOnlyAtLaunch);
+        Assert.False(UURemote.Identity.NeedsScreensReady);
         Assert.True(UURemote.Identity.OpensOnMainScreen);
         Assert.Contains("GameViewer.exe", UURemote.Identity.ProcessNames);
         Assert.Contains("GameViewerServer.exe", UURemote.Identity.ProcessNames);
         Assert.Contains("GameViewerHealthd.exe", UURemote.Identity.ProcessNames);
+
+        Assert.Equal(ScreenDiscovery.AtLaunch, CrossDeskRemote.Identity.ScreenDiscovery);
+        Assert.True(CrossDeskRemote.Identity.SeesScreensOnlyAtLaunch);
+        Assert.True(CrossDeskRemote.Identity.NeedsScreensReady);
+        Assert.False(CrossDeskRemote.Identity.OpensOnMainScreen);
+        Assert.IsType<CrossDeskTouch>(CrossDeskRemote.Identity.CreateNormalizer());
+
+        Assert.Equal("AskLink", AskLinkRemote.Identity.LogName);
+        Assert.Equal("连连控", AskLinkRemote.Identity.DisplayName);
+        Assert.Equal(ScreenDiscovery.PerConnection, AskLinkRemote.Identity.ScreenDiscovery);
+        Assert.False(AskLinkRemote.Identity.SeesScreensOnlyAtLaunch);
+        Assert.True(AskLinkRemote.Identity.NeedsScreensReady);
+        Assert.True(AskLinkRemote.Identity.OpensOnMainScreen);
+        Assert.IsType<DirectTouch>(AskLinkRemote.Identity.CreateNormalizer());
+        Assert.Contains("AskLink.exe", AskLinkRemote.Identity.ProcessNames);
 
         var signals = new UUSignals(false, ControllerTable.FromNames("iPhone 17"), true) { ManualOverride = true };
         var obs = signals.ToObservation(streamedDisplay: 42u);
@@ -317,6 +336,7 @@ public sealed class RemoteAdapterSessionTests
             Assert.True(WindowService.IsExcludedApp("GameViewerServer.exe"));
             Assert.True(WindowService.IsExcludedApp("CrossDesk.exe"));
             Assert.True(WindowService.IsExcludedApp("crossdesk_service.exe"));
+            Assert.True(WindowService.IsExcludedApp("AskLink.exe"));
             Assert.False(WindowService.IsExcludedApp("notepad.exe"));
 
             WindowService.SetExcludedProcesses(new[] { "CustomRemote.exe", "TestRemote_*" });

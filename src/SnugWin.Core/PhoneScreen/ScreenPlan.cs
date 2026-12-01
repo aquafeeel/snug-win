@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SnugWin.Core.Config;
+using SnugWin.Core.Remote;
 
 namespace SnugWin.Core.PhoneScreen;
 
@@ -49,9 +50,13 @@ public static class ScreenPlan
         return wishes.Where(w => w.IsResident || w.IsTouch == wantsTouch).ToList();
     }
 
-    public static IReadOnlyList<string> Withheld(AppConfig config, bool remote, bool seesNewScreens, bool preview = false)
+    public static IReadOnlyList<string> Withheld(
+        AppConfig config,
+        bool remote,
+        ScreenDiscovery discovery,
+        bool preview = false)
     {
-        if (!remote || seesNewScreens || preview || config.KeepScreensReady)
+        if (!remote || discovery != ScreenDiscovery.AtLaunch || preview || config.KeepScreensReady)
             return [];
 
         return config.EffectiveScreens()
@@ -66,10 +71,10 @@ public static class ScreenPlan
         AppConfig config,
         bool remote,
         bool preview = false,
-        bool seesNewScreens = true)
+        ScreenDiscovery discovery = ScreenDiscovery.Anytime)
     {
         var held = new HashSet<string>(
-            Withheld(config, remote, seesNewScreens, preview),
+            Withheld(config, remote, discovery, preview),
             StringComparer.OrdinalIgnoreCase);
         bool prepared = config.KeepScreensReady && !preview;
 
@@ -94,7 +99,7 @@ public static class ScreenPlan
                     BehaviorOf(s.Device.Kind),
                     IsMain: isMain,
                     Prepared: prepared,
-                    StaysOnDismiss: isResident && !seesNewScreens);
+                    StaysOnDismiss: isResident && discovery == ScreenDiscovery.AtLaunch);
             })
             .ToList();
     }

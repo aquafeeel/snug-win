@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remote;
 using SnugWin.Core.Support;
 using Xunit;
 
@@ -206,27 +207,27 @@ public sealed class KeepScreensReadyTests : IDisposable
 
         // Standby without KeepScreensReady or MainScreen -> no wishes, nothing withheld
         Assert.Empty(ScreenPlan.Wishes(cfg, remote: false));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: true));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: false, seesNewScreens: false));
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.Anytime));
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: false, discovery: ScreenDiscovery.AtLaunch));
 
         // Launch-only remote without KeepScreensReady -> all non-main screens withheld
-        Assert.Empty(ScreenPlan.Wishes(cfg, remote: true, seesNewScreens: false));
-        Assert.Equal(allIds, ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: false));
+        Assert.Empty(ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
+        Assert.Equal(allIds, ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
 
         // With MainScreen set, only non-main screens are withheld; main stays resident + StaysOnDismiss
         cfg = cfg.WithMainScreen(allIds[0]);
-        var mainOnly = ScreenPlan.Wishes(cfg, remote: true, seesNewScreens: false);
+        var mainOnly = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch);
         var mainWish = Assert.Single(mainOnly);
         Assert.Equal(allIds[0], mainWish.Id);
         Assert.True(mainWish.IsMain);
         Assert.False(mainWish.Prepared);
         Assert.True(mainWish.IsResident);
         Assert.True(mainWish.StaysOnDismiss);
-        Assert.Equal([allIds[1]], ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: false));
+        Assert.Equal([allIds[1]], ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
 
         // If only MainScreen is enabled, Withheld is empty
         cfg = cfg.WithScreenUpdated(allIds[1], s => s with { Enabled = false });
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: false));
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
         cfg = cfg.WithScreenUpdated(allIds[1], s => s with { Enabled = true });
 
         // With KeepScreensReady=true, idle and launch-only remote both get all enabled screens
@@ -241,8 +242,8 @@ public sealed class KeepScreensReadyTests : IDisposable
             Assert.False(w.StaysOnDismiss);
         });
 
-        var launchOnlyPrepared = ScreenPlan.Wishes(cfg, remote: true, seesNewScreens: false);
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: false));
+        var launchOnlyPrepared = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch);
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
         Assert.All(launchOnlyPrepared, w =>
         {
             Assert.True(w.Prepared);
@@ -250,11 +251,28 @@ public sealed class KeepScreensReadyTests : IDisposable
             Assert.True(w.StaysOnDismiss);
         });
 
-        // Preview never marks wishes as Prepared and ignores seesNewScreens
-        var previewWishes = ScreenPlan.Wishes(cfg, remote: false, preview: true, seesNewScreens: false);
+        // Preview never marks wishes as Prepared and ignores discovery mode
+        var previewWishes = ScreenPlan.Wishes(cfg, remote: false, preview: true, discovery: ScreenDiscovery.AtLaunch);
         Assert.Equal(2, previewWishes.Count);
         Assert.All(previewWishes, w => Assert.False(w.Prepared));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, seesNewScreens: false, preview: true));
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch, preview: true));
+    }
+
+    [Fact]
+    public void ScreenPlan_PerConnectionRemote_CreatesAllScreensWithoutWithholdingOrStaysOnDismiss()
+    {
+        var tablet = new PhoneChoice("Apple iPad", new PhoneScreenSpecData(1640, 2360, 820), DeviceKind.Tablet);
+        var cfg = new AppConfig()
+            .WithScreenAdded(ScreenOrientation.Landscape, tablet, "平板屏");
+
+        var wishes = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.PerConnection);
+        Assert.Equal(2, wishes.Count);
+        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.PerConnection));
+
+        cfg = cfg.WithKeepScreensReady(true).WithMainScreen(wishes[0].Id);
+        var residentWishes = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.PerConnection);
+        Assert.Equal(2, residentWishes.Count);
+        Assert.All(residentWishes, w => Assert.False(w.StaysOnDismiss));
     }
 
     [Fact]

@@ -22,7 +22,8 @@ public sealed class WindowService : IWindowControl
         SelfProcessExe,
         "GameViewer*",
         "CrossDesk*",
-        "crossdesk_*"
+        "crossdesk_*",
+        "AskLink*"
     };
     private static readonly object ExclusionGate = new();
     private static string[] _excludedProcessPatterns = DefaultExcludedProcesses;

@@ -48,7 +48,8 @@ public sealed class AppController : ILogSink
     private IReadOnlyList<AppInfo> _installedApps = Array.Empty<AppInfo>();
     private IReadOnlyList<RunningApp> _runningApps = Array.Empty<RunningApp>();
     private IReadOnlyList<string> _launchOnlyRemotes = Array.Empty<string>();
-    private string? _screensUnseenBy;
+    private IReadOnlyList<string> _perConnectionRemotes = Array.Empty<string>();
+    private RemoteIdentity? _screensUnseenBy;
     private string? _screensWithheldBy;
     private bool _loggedWithheld;
     private RemoteIdentity? _lastHookOwner;
@@ -108,8 +109,11 @@ public sealed class AppController : ILogSink
     }
     public bool ManualOverride => _remotes.UU.ManualOverride;
     public bool KeepScreensReady => _config.KeepScreensReady;
+    public IReadOnlyList<RemoteIdentity> RegisteredRemotes => _remotes.All.Select(a => a.Identity).ToList();
     public IReadOnlyList<string> LaunchOnlyRemotes => _launchOnlyRemotes;
-    public string? ScreensUnseenBy => _screensUnseenBy;
+    public IReadOnlyList<string> PerConnectionRemotes => _perConnectionRemotes;
+    public RemoteIdentity? ScreensUnseenBy => _screensUnseenBy;
+    public bool CanRestartUnseenRemote => _screensUnseenBy?.ScreenDiscovery == ScreenDiscovery.AtLaunch;
     public string? ScreensWithheldBy => _screensWithheldBy;
     public string RemoteNames => _session.Owner?.DisplayName ?? string.Join("、", _remotes.All.Select(a => a.Identity.DisplayName));
     public IReadOnlyList<string> MainScreenRemotes => _remotes.All.Where(a => a.Identity.OpensOnMainScreen).Select(a => a.Identity.DisplayName).ToList();
@@ -135,7 +139,8 @@ public sealed class AppController : ILogSink
     public IReadOnlyList<RunningApp> RunningApps => _runningApps;
     public IReadOnlyList<AppInfo> InstalledApps => _installedApps;
     public IReadOnlyDictionary<WindowKey, WindowSpot> WindowSpots => _windowSpots;
-    public bool IsLaunchOnlyOwner => _session.Owner?.SeesScreensOnlyAtLaunch == true;
+    public ScreenDiscovery ActiveOwnerDiscovery => _session.Owner?.ScreenDiscovery ?? ScreenDiscovery.Anytime;
+    public bool IsLaunchOnlyOwner => ActiveOwnerDiscovery == ScreenDiscovery.AtLaunch;
 
     public string GetDisplayLabel(uint displayId) =>
         _displayLabels.TryGetValue(displayId, out var label) && !string.IsNullOrWhiteSpace(label)
@@ -305,14 +310,14 @@ public sealed class AppController : ILogSink
 
             MaybeAutoMatchControllerModel(now);
 
-            bool seesNewScreens = !(_session.Owner?.SeesScreensOnlyAtLaunch == true && !ManualOverride);
-            var rawWishes = ScreenPlan.Wishes(_config, remote, preview: false, seesNewScreens);
+            var discovery = ManualOverride ? ScreenDiscovery.Anytime : ActiveOwnerDiscovery;
+            var rawWishes = ScreenPlan.Wishes(_config, remote, preview: false, discovery);
             bool wantsTouch = ManualOverride
                               || ControllerClassifier.WantsPhoneScreen(_session.EpisodeControllers(now));
             _desks.SetWishes(ScreenPlan.ForController(rawWishes, wantsTouch, remote));
             _desks.SetRemote(remote);
 
-            UpdateWithheldStatus(remote, seesNewScreens);
+            UpdateWithheldStatus(remote, discovery);
             KeepPointerOffPreparedScreens(activeMonitors);
             MaybeAutoRestartUnseenRemote(now);
 
@@ -346,7 +351,7 @@ public sealed class AppController : ILogSink
 
     private void SyncHookNormalizerSource()
     {
-        var owner = _session.Owner;
+        var owner = _session.IsConnected ? _session.Owner : null;
         bool manual = ManualOverride;
         if (Equals(owner, _lastHookOwner) && manual == _lastHookManual)
             return;
@@ -357,29 +362,28 @@ public sealed class AppController : ILogSink
 
     private void NoteUnseenScreens(IReadOnlyList<RemoteReading> readings, IReadOnlySet<uint> snugIds)
     {
-        string? next = RemoteReading.IsBlind(readings, _session.Owner, snugIds, out var blindRemote)
-            ? blindRemote?.DisplayName
-            : null;
-        if (string.Equals(next, _screensUnseenBy, StringComparison.Ordinal))
+        _ = RemoteReading.IsBlind(readings, _session.Owner, snugIds, out var blindRemote);
+        if (Equals(blindRemote, _screensUnseenBy))
             return;
 
         if (blindRemote is not null)
         {
             var unseen = readings.First(r => r.Identity.Equals(blindRemote)).Unseen(snugIds).OrderBy(x => x);
-            Log.Info($"{blindRemote.LogName} 看不到 Snug 的屏 {string.Join("、", unseen.Select(id => $"#{id}"))}：重启它才选得到");
+            string remedy = blindRemote.ScreenDiscovery == ScreenDiscovery.AtLaunch ? "重启它才选得到" : "重新连接才选得到";
+            Log.Info($"{blindRemote.LogName} 看不到 Snug 的屏 {string.Join("、", unseen.Select(id => $"#{id}"))}：{remedy}");
         }
         else if (_screensUnseenBy is { } gone)
         {
-            Log.Info($"{gone} 看得到 Snug 的屏了（或不再需要）");
+            Log.Info($"{gone.LogName} 看得到 Snug 的屏了（或不再需要）");
         }
 
-        _screensUnseenBy = next;
+        _screensUnseenBy = blindRemote;
         UiStateChanged?.Invoke();
     }
 
-    private void UpdateWithheldStatus(bool remote, bool seesNewScreens)
+    private void UpdateWithheldStatus(bool remote, ScreenDiscovery discovery)
     {
-        var withheld = ScreenPlan.Withheld(_config, remote, seesNewScreens, preview: false);
+        var withheld = ScreenPlan.Withheld(_config, remote, discovery, preview: false);
         string? next = withheld.Count > 0 ? _session.Owner?.DisplayName : null;
         if (next is not null && !_loggedWithheld && _session.Owner is { } owner)
         {
@@ -1335,17 +1339,17 @@ public sealed class AppController : ILogSink
 
     public async Task<(bool Ok, string Message)> RestartUnseenRemoteAsync()
     {
-        string? target = _screensUnseenBy;
-        if (string.IsNullOrWhiteSpace(target))
+        var target = _screensUnseenBy;
+        if (target is null)
             return (false, "当前无需重启远控。");
 
-        if (!string.Equals(target, CrossDeskRemote.Identity.DisplayName, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(target, CrossDeskRemote.Identity.LogName, StringComparison.OrdinalIgnoreCase))
-        {
-            return (false, $"暂不支持自动重启 {target}，请手动重启。");
-        }
+        if (target.ScreenDiscovery == ScreenDiscovery.PerConnection)
+            return (false, $"{target.DisplayName} 仅需断开后 15 秒内重新连接即可识别新屏，无需重启。");
 
-        Log.Info($"正在一键重启 {target} 以重新识别 Snug 虚拟屏...");
+        if (!target.Equals(CrossDeskRemote.Identity))
+            return (false, $"暂不支持自动重启 {target.DisplayName}，请手动重启。");
+
+        Log.Info($"正在一键重启 {target.DisplayName} 以重新识别 Snug 虚拟屏...");
         var result = await Task.Run(() => CrossDeskHost.RestartHostAsync()).ConfigureAwait(false);
         if (result.Ok)
         {
@@ -1391,8 +1395,7 @@ public sealed class AppController : ILogSink
 
     private void MaybeAutoRestartUnseenRemote(DateTimeOffset now)
     {
-        bool unseenCrossDesk = string.Equals(_screensUnseenBy, CrossDeskRemote.Identity.DisplayName, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(_screensUnseenBy, CrossDeskRemote.Identity.LogName, StringComparison.OrdinalIgnoreCase);
+        bool unseenCrossDesk = _screensUnseenBy?.Equals(CrossDeskRemote.Identity) == true;
 
         string sig = string.Join(";", _desks.Wishes.Select(w =>
             $"{w.Id}:{_desks.StateOf(w.Id)?.DisplayId}:{w.Fit.BaseWidth}:{w.Orientation}"));
@@ -1476,13 +1479,25 @@ public sealed class AppController : ILogSink
 
     public void RefreshRemoteInstalls()
     {
-        var next = _remotes.All
-            .Where(a => a.Identity.SeesScreensOnlyAtLaunch && a.IsInstalled())
-            .Select(a => a.Identity.DisplayName)
+        var installed = _remotes.All
+            .Where(a => a.IsInstalled())
+            .Select(a => a.Identity)
             .ToList();
-        if (!next.SequenceEqual(_launchOnlyRemotes, StringComparer.Ordinal))
+
+        var nextLaunchOnly = installed
+            .Where(id => id.ScreenDiscovery == ScreenDiscovery.AtLaunch)
+            .Select(id => id.DisplayName)
+            .ToList();
+        var nextPerConnection = installed
+            .Where(id => id.ScreenDiscovery == ScreenDiscovery.PerConnection)
+            .Select(id => id.DisplayName)
+            .ToList();
+
+        if (!nextLaunchOnly.SequenceEqual(_launchOnlyRemotes, StringComparer.Ordinal)
+            || !nextPerConnection.SequenceEqual(_perConnectionRemotes, StringComparer.Ordinal))
         {
-            _launchOnlyRemotes = next;
+            _launchOnlyRemotes = nextLaunchOnly;
+            _perConnectionRemotes = nextPerConnection;
             UiStateChanged?.Invoke();
         }
     }
@@ -1698,7 +1713,12 @@ public sealed class AppController : ILogSink
     public string GetStatusSummary()
     {
         if (!IsDriverPipeAvailable) return "未检测到虚拟屏驱动";
-        if (_screensUnseenBy is { } unseenRemote) return $"重启 {unseenRemote} 以识别新屏幕";
+        if (_screensUnseenBy is { } unseenRemote)
+        {
+            return unseenRemote.ScreenDiscovery == ScreenDiscovery.AtLaunch
+                ? $"重启 {unseenRemote.DisplayName} 以识别新屏幕"
+                : $"重新连接 {unseenRemote.DisplayName} 以识别新屏幕";
+        }
         if (_screensWithheldBy is { } withheldRemote) return $"请开启「提前准备虚拟屏」并重启 {withheldRemote}";
         var readyCount = _desks.Wishes.Count(w => _desks.StateOf(w.Id)?.ScreenPhase == PhoneScreenPhase.Ready);
         if (readyCount > 0)

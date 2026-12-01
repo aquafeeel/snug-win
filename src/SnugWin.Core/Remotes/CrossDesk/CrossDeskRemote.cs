@@ -29,7 +29,7 @@ public static class CrossDeskRemote
         LogName: "CrossDesk",
         DisplayName: "CrossDesk",
         ProcessNames: ProcessNames,
-        SeesScreensOnlyAtLaunch: true,
+        ScreenDiscovery: ScreenDiscovery.AtLaunch,
         OpensOnMainScreen: false,
         NormalizerFactory: static () => new CrossDeskTouch());
 

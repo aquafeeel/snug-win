@@ -11,7 +11,7 @@ public static class UURemote
         LogName: "UU",
         DisplayName: "UU远程",
         ProcessNames: new[] { "GameViewer.exe", "GameViewerServer.exe", "GameViewerHealthd.exe" },
-        SeesScreensOnlyAtLaunch: false,
+        ScreenDiscovery: ScreenDiscovery.Anytime,
         OpensOnMainScreen: true);
 }
 
