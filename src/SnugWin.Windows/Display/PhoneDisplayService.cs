@@ -301,7 +301,9 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             var target = active.Where(m => m.Cherry == proof).Take(2).ToArray();
             var (width, height) = fit.PixelSize(fit.BaseWidth);
             int? dpi = target.Length == 1 ? target[0].ResolveDpiScalePercent(fit.TargetDpiPercent(fit.BaseWidth)) : null;
-            if (target.Length != 1 || !target[0].HasDedicatedTarget || target[0].IsPrimary
+            if (target.Length == 1 && target[0].IsPrimary)
+                throw Failed($"Cherry 手机屏 #{proof.DriverId} 在发布前成为主显示器，已中止以保护桌面输出", isSafetyAbort: true);
+            if (target.Length != 1 || !target[0].HasDedicatedTarget
                 || target[0].Mode.Width != width || target[0].Mode.Height != height
                 || Math.Abs(target[0].Mode.RefreshRate - 60.0) >= 1.0
                 || dpi is null || target[0].Mode.DpiScalePercent != dpi)

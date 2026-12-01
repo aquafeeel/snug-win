@@ -386,6 +386,7 @@ public sealed class DisplayOwnershipSafetyTests
         var ex = await Assert.ThrowsAsync<PhoneScreenException>(() => svc.CreateAsync(Fit));
 
         Assert.Equal(PhoneScreenErrorKind.CreateFailed, ex.Kind);
+        Assert.Equal(failure == "primary", ex.IsSafetyAbort);
         Assert.Null(svc.FitOf(0));
         if (failure == "offline") Assert.Equal([0u], rig.Removes);
         else Assert.Empty(rig.Removes);
