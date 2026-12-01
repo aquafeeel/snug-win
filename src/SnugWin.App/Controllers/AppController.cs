@@ -65,6 +65,7 @@ public sealed class AppController : ILogSink
     private readonly Dictionary<string, ComputerLibraryWindow> _computerLibraries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PhoneDeskState> _lastSyncedScreenStates = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RectD> _lastSyncedScreenBounds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _orphanCleanupGate = new();
     private Dictionary<WindowKey, WindowSpot> _windowSpots = new();
     private Dictionary<uint, string> _displayLabels = new();
     private PhoneHomeWindow? _previewHomeWindow;
@@ -87,6 +88,7 @@ public sealed class AppController : ILogSink
     private string _lastTouchRegionsSig = string.Empty;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.Now;
     private DateTimeOffset _lastDisplayChangeHandled = DateTimeOffset.MinValue;
+    private CancellationTokenSource? _orphanCleanupCts;
 
     public PhoneCatalog Catalog { get; }
     public AppIconCache Icons { get; } = new();
@@ -586,15 +588,41 @@ public sealed class AppController : ILogSink
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
+        ScheduleOrphanCleanup();
         var now = DateTimeOffset.Now;
         if (now - _lastDisplayChangeHandled < DisplaySettingsChangeDebounce) return;
         _lastDisplayChangeHandled = now;
-        _dispatcher.BeginInvoke(new Action(async () =>
+        _dispatcher.BeginInvoke(new Action(() => _desks.DisplaysChanged()));
+    }
+
+    private void ScheduleOrphanCleanup()
+    {
+        var cts = new CancellationTokenSource();
+        CancellationTokenSource? previous;
+        lock (_orphanCleanupGate)
         {
-            try { await _displays.CleanupOrphansAsync(); }
-            catch (Exception ex) { Log.Warn($"显示拓扑变化后的遗留屏清理失败：{ex.Message}"); }
-            _desks.DisplaysChanged();
-        }));
+            previous = _orphanCleanupCts;
+            _orphanCleanupCts = cts;
+        }
+        previous?.Cancel();
+        _ = CleanupOrphansAfterDisplayChangeAsync(cts);
+    }
+
+    private async Task CleanupOrphansAfterDisplayChangeAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(DisplaySettingsChangeDebounce, cts.Token);
+            if (!_shuttingDown) await _displays.CleanupOrphansAsync();
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception ex) { Log.Warn($"显示拓扑变化后的遗留屏清理失败：{ex.Message}"); }
+        finally
+        {
+            lock (_orphanCleanupGate)
+                if (ReferenceEquals(_orphanCleanupCts, cts)) _orphanCleanupCts = null;
+            cts.Dispose();
+        }
     }
 
     private void SyncTouchRegion()

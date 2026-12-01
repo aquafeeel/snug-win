@@ -65,7 +65,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
                     await RemoveOwnedAsync(receipt, ct).ConfigureAwait(false);
             }
             foreach (var (id, target) in _retiring.ToArray())
-                if (await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
+                if (!_ready.ContainsKey(id) && await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
                     _retiring.TryRemove(id, out _);
             if (_unconfirmed.Count > 0 || _ownership.PendingAll().Count > 0)
             {
@@ -467,6 +467,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             if (_topology.Online(old.Target) is { } previous && WidthIn(old.Fit, previous) is not null)
             {
                 _unconfirmed.Remove(id);
+                _retiring.TryRemove(id, out _);
                 _ready[id] = old;
             }
             else if (!await RemoveOwnedAsync(old.Target, CancellationToken.None).ConfigureAwait(false))
