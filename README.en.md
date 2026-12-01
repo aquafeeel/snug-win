@@ -10,7 +10,7 @@
 
 Display and touch enhancements for remote Windows PCs<br>A dedicated virtual screen for every device (up to 4) · Native touch gestures · App Library · In-App Auto Update
 
-<p>Works with<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU Remote</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a></p>
+<p>Works with<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU Remote</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a>&emsp;&emsp;<a href="https://www.asklink.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="40" align="absmiddle" alt=""> <b>AskLink</b></a></p>
 
 [![Latest Release](https://img.shields.io/github/v/release/nicocart/snug-win?label=Release&color=blue)](https://github.com/nicocart/snug-win/releases/latest) [![CI](https://github.com/nicocart/snug-win/actions/workflows/ci.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/ci.yml) [![Release Workflow](https://github.com/nicocart/snug-win/actions/workflows/release.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/release.yml) ![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6) ![.NET 10 LTS](https://img.shields.io/badge/.NET-10%20LTS-512BD4) [![MIT License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
@@ -23,12 +23,17 @@ Display and touch enhancements for remote Windows PCs<br>A dedicated virtual scr
 
 </div>
 
-> [!IMPORTANT]
-> **New: CrossDesk**: [CrossDesk](https://github.com/kunkundi/crossdesk), a free and open-source remote desktop app, is now supported with the same virtual displays, native gestures, and App Library as UU Remote. See [Quick Start](#-quick-start).
->
-> **For UU Remote VIP members**: from December 1, 2026, UU Remote moves multi-display and virtual display features to VIP. SnugWin works with UU Remote VIP as well as free CrossDesk; it is an independent community project with no commercial ties to UU Remote.
+<img src="https://dl.zephyrxiang.com/snug/media/notice-banner-en.13941f63.png" width="100%" alt="Announcements">
 
-> Faithfully follows the product design, multi-screen & multi-remote adapter architecture, and interaction model of upstream macOS [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.10.0`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk**.
+| Date | Announcement |
+| :--- | :--- |
+| **2026‑11‑30** | 🆕 **New: AskLink**: [AskLink](https://www.asklink.com) (连连控) is now supported, with the same virtual displays, resolution adjustment, and App Library as UU Remote. AskLink uses a one-finger drag locally to pan its view, so scrolling becomes hold (~0.5s), then drag; see [Native Gestures](#native-touch-gestures--selection-toolbar) and [Quick Start](#-quick-start). |
+| **2026‑11‑26** | ℹ️ **Sunlogin**: Upstream community users can also look at [Snug for Sunlogin](https://github.com/skyvense/snug-sunlogin), independently developed and maintained by Sunlogin for macOS and Windows hosts. |
+| **2026‑11‑23** | 🆕 **New: CrossDesk**: [CrossDesk](https://github.com/kunkundi/crossdesk), a free and open-source remote desktop app, is now supported with persistent host log sensing, `CSDM` privacy touch passthrough, and silent idle auto-restart; see [Quick Start](#-quick-start). |
+| **2026‑11‑18** | 💎 **For UU Remote VIP members**: from December 1, 2026, UU Remote moves multi-display and virtual display features to VIP. SnugWin works with UU Remote VIP as well as free CrossDesk and AskLink. |
+| **2026‑11‑18** | 🤝 **Our position**: SnugWin is an independent community project with no commercial ties to UU Remote, CrossDesk, or AskLink. There is no need to subscribe to any remote app just for SnugWin; pull requests and forks for other remotes are welcome (see [Development](#-development)). |
+
+> Faithfully follows the product design, multi-screen & multi-remote adapter architecture, and interaction model of upstream macOS [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.11.0`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink**.
 
 ---
 
@@ -48,19 +53,22 @@ Display and touch enhancements for remote Windows PCs<br>A dedicated virtual scr
 | `virtual-display-driver-0.3.1-x64.zip` | Standalone Driver (Optional) | Standalone virtual display driver + `install-driver.cmd` (already bundled inside `setup.exe` and both portable zips) |
 | `checksums.txt` | Integrity Check | SHA-256 hashes for all release assets |
 
-> SnugWin runs only on the Windows host being controlled; the controlling phone, tablet, or computer needs only UU Remote or CrossDesk.
+> SnugWin runs only on the Windows host being controlled; the controlling phone, tablet, or computer needs only UU Remote, CrossDesk, or AskLink.
 
 ---
 
 ## 🚀 Quick Start
 
-| Step | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU Remote (GameViewer) | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk |
-| :--- | :--- | :--- |
-| **1. Setup** | Launch SnugWin and [UU Remote](https://uuyc.163.com/) | Launch SnugWin, enable **Keep Screens Ready ("提前准备虚拟屏")** under **Settings → Multi-Screen**, then click **"一键重启远控" (One-Click Restart Remote)** in the Settings banner (or restart `CrossDeskService` and CrossDesk, since CrossDesk enumerates displays only at startup) |
-| **2. Connect** | Connect from your phone; SnugWin creates your virtual screen automatically | Connect from your phone; pre-created screens are already ready in CrossDesk |
-| **3. Pick Screen** | Select the Snug screen in UU Remote's display switcher | Select the Snug screen in CrossDesk's display switcher |
-| **4. Touch Mode** | Works out of the box | Switch from **Relative Mouse** to **Absolute Mouse** in CrossDesk's mobile floating menu/settings to enable native single-finger scrolling & inertia (works even with CrossDesk's privacy input guard active) |
-| **5. End / Dismiss** | Windows restore and non-resident virtual screens retire on disconnect | Prepared screens stay online (local cursor is repelled when idle) while windows return to the primary monitor; dismissing keeps the screen alive |
+| Step | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU Remote (GameViewer) | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk | <img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="20" align="absmiddle" alt=""> AskLink |
+| :--- | :--- | :--- | :--- |
+| **1. Setup** | Launch SnugWin and [UU Remote](https://uuyc.163.com/) | Launch SnugWin, enable **Keep Screens Ready ("提前准备虚拟屏")** under **Settings → Multi-Screen**, then click **"一键重启远控" (One-Click Restart Remote)** (or let idle silent auto-restart refresh `CrossDeskService` & CrossDesk) | Launch SnugWin and [AskLink](https://www.asklink.com); enabling **Keep Screens Ready ("提前准备虚拟屏")** under **Settings → Multi-Screen** is recommended so screens are online before connecting |
+| **2. Connect** | Connect from your phone; SnugWin creates your virtual screen automatically | Connect from your phone; pre-created screens are already ready in CrossDesk | Connect from your phone (if Keep Screens Ready is off, reconnect within **15 seconds** so the newly created screen appears in AskLink's list) |
+| **3. Pick Screen** | Select the Snug screen in UU Remote's display switcher | Select the Snug screen in CrossDesk's display switcher | Switch monitors in AskLink's control panel and pick the last entry |
+| **4. Touch Mode** | Works out of the box | Switch from **Relative Mouse** to **Absolute Mouse** in CrossDesk's mobile floating menu/settings to enable native single-finger scrolling & inertia (works with `CSDM` privacy input guard active) | After each connection, switch the mobile input mode to **Touch** (defaults to **Cursor**); hold ~0.5s then drag to scroll |
+| **5. End / Dismiss** | Windows restore and non-resident virtual screens retire on disconnect | Prepared screens stay online (local cursor is repelled when idle) while windows return to the primary monitor; dismissing keeps the screen alive | Same as UU Remote; scroll by holding ~0.5s then dragging, see [Native Gestures](#native-touch-gestures--selection-toolbar) |
+
+- **Tablet, computer, or landscape phone**: add the screen under **Settings → Multi-Screen** first, then choose it after connecting.
+- **AskLink without "提前准备虚拟屏"**: SnugWin creates the screen after connection, so the current connection's monitor list omits it and the status/tray prompts **"重新连接 连连控 以识别新屏幕"**; reconnect within **15 seconds** of disconnecting to select it.
 
 ---
 
@@ -72,7 +80,7 @@ Remote desktop apps scale your entire desktop into a tiny mobile viewport, leavi
 
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/compare-uu-original.cf4158d1.png" width="36%" alt="Default remote: entire desktop shrunk onto a phone screen"> <img src="https://dl.zephyrxiang.com/snug/media/phone-claude-code.93e21d9d.png" width="36%" alt="Snug: window fills the screen with larger text"><br><sub>Same content · Left: Default remote · Right: Snug visual preview</sub></p>
 
-* **Multi-Remote Session Sensing**: Multi-signal **UU Remote** detection (GameViewer overlay, UIA controller table, `GameViewerServer` streamer-log growth) and **CrossDesk** detection (`crossdesk.log` + `CrossDeskService` persistent host tracking) manage `virtual-display-rs` monitors via EDID ownership (`OwnedDisplayBook`).
+* **Multi-Remote Session Sensing**: Multi-signal **UU Remote** detection (GameViewer overlay, UIA controller table, `GameViewerServer` streamer-log growth), **CrossDesk** detection (`crossdesk.log` + `CrossDeskService` persistent host tracking), and **AskLink** detection (controlled floating overlay + per-connection display tracking) manage `virtual-display-rs` monitors via EDID ownership (`OwnedDisplayBook`).
 * **DWM-Compensated Fit**: Placed windows snap cleanly edge-to-edge on the virtual screen without invisible drop-shadow margins.
 * **Remembered Terminal/Editor Zoom**: Automatically steps font zoom up for terminals, VS Code, Cursor, etc., and restores zoom + original window frames on exit or disconnect.
 * **Same-Session Re-entry**: Dismissing the phone screen during a session leaves a quick **"Enter Phone Screen"** pill (plus tray menu item) so you can bring it right back without reconnecting.
@@ -81,17 +89,19 @@ Remote desktop apps scale your entire desktop into a tiny mobile viewport, leavi
 
 ### Native Touch Gestures & Selection Toolbar
 
-| Mobile Gesture | Default Remote | SnugWin Virtual Screen |
-| :--- | :--- | :--- |
-| Single-finger swipe | Mouse drag (selects text by mistake) | Smooth wheel scrolling with 60fps inertia |
-| Hold 0.5s then drag | Immediate drag | Clean text selection (replays exact press origin) + **`Copy \| Paste \| Delete`** floating bar |
-| Hold in place & release | Left click | Right-click context menu (can be disabled independently for PowerShell) |
-| Browser tab strip tap | — | Passes taps straight through for instant Chrome / Edge / Firefox tab switching |
-| Close window button | Closes in place | Restores window back to desktop before closing |
+| Mobile Gesture | Default Remote | SnugWin · UU Remote, CrossDesk | SnugWin · AskLink |
+| :--- | :--- | :--- | :--- |
+| Single-finger swipe | Mouse drag (selects text by mistake) | Smooth wheel scrolling with 60fps inertia | Unavailable: AskLink pans its view locally |
+| Hold ~0.5s then drag | Immediate drag | Clean text selection (replays exact press origin) + **`Copy \| Paste \| Delete`** floating bar | Smooth wheel scrolling with 60fps inertia |
+| Hold in place & release | Left click | Right-click context menu (can be disabled independently for PowerShell) | Right-click context menu (triggered by AskLink after ~1s hold) |
+| Browser tab strip tap | — | Passes taps straight through for instant Chrome / Edge / Firefox tab switching | Same |
+| Close window button | Closes in place | Restores window back to desktop before closing | Same |
 
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-demo.2cee4e81.webp" width="30%" alt="Live demo: opening a window, typing commands, one-finger scrolling, returning to library"> <img src="https://dl.zephyrxiang.com/snug/media/phone-context-menu.997dd70f.png" width="30%" alt="Long-press context menu"><br><sub>One-finger scrolling · Long-press context menu</sub></p>
 
-> Selection toolbar shortcuts adapt to the target window: **Copy** uses `Ctrl+Shift+C` in terminals (`Ctrl+C` elsewhere); **Paste** uses `Ctrl+Shift+V` in Windows Terminal (`Ctrl+V` elsewhere); **Delete** sends `Backspace` without overwriting your clipboard. For **CrossDesk**, select **Absolute Mouse** mode on the mobile client.
+> Selection toolbar shortcuts adapt to the target window: **Copy** uses `Ctrl+Shift+C` in terminals (`Ctrl+C` elsewhere); **Paste** uses `Ctrl+Shift+V` in Windows Terminal (`Ctrl+V` elsewhere); **Delete** sends `Backspace` without overwriting your clipboard.
+> - **CrossDesk**: select **Absolute Mouse** mode on the mobile client.
+> - **AskLink**: select **Touch** input mode on the mobile client. Scroll by holding for about 0.5s then dragging (smooth 60fps inertia); hold ~1s to right-click; drag-selecting text is unavailable. Why one-finger drag cannot scroll: the AskLink mobile app handles one-finger swipes locally to pan its view and never sends pointer events to the host (verified on a real phone upstream); SnugWin cannot translate input it never receives.
 
 ### Tablet: Full Screen · Native Gestures
 
@@ -109,7 +119,7 @@ Remote desktop apps scale your entire desktop into a tiny mobile viewport, leavi
 
 ## 🧩 One Windows PC, Every Device
 
-Configure up to **4 virtual screens** (Phone, Tablet, or Computer) under **Settings → Multi-Screen**, toggle each independently, mark a screen as **Resident ("设为常驻屏")**, or enable **Keep Screens Ready ("提前准备虚拟屏")** for launch-only remotes like CrossDesk.
+Configure up to **4 virtual screens** (Phone, Tablet, or Computer) under **Settings → Multi-Screen**, toggle each independently, mark a screen as **Resident ("设为常驻屏")**, or enable **Keep Screens Ready ("提前准备虚拟屏")** for remotes that enumerate displays at launch (CrossDesk, with silent idle auto-restart) or per connection (AskLink), complete with an inline **"为什么？"** popover explaining each remote's behavior.
 
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/uu-screen-list.a161e201.png" width="48%" alt="Multiple Snug screens listed in the remote display switcher"><br><sub>Multiple Snug virtual screens in the remote display picker</sub></p>
 
@@ -186,7 +196,7 @@ Enable the optional camera button on the bottom home bar to capture raw pixels o
 ## 🔧 Development
 
 * **Stack**: C# / `.NET 10 LTS` / WPF (`PerMonitorV2`) + `Win32 / UIAutomation / CCD / WH_MOUSE_LL` + `Inno Setup 6`
-* **Architecture**: `SnugWin.Core` (platform-independent logic, multi-remote & touch state machines) → `SnugWin.Windows` (display, windowing, hooks, UU & CrossDesk sensing, startup/updater) → `SnugWin.App` (modern dark WPF UI & tray host)
+* **Architecture**: `SnugWin.Core` (platform-independent logic, multi-remote & touch state machines) → `SnugWin.Windows` (display, windowing, hooks, UU / CrossDesk / AskLink sensing, startup/updater) → `SnugWin.App` (light/dark adaptive WPF UI & tray host)
 
 ```powershell
 dotnet build SnugWin.sln -c Release -warnaserror
@@ -200,10 +210,10 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party attribution
 ## 🙏 Acknowledgments
 
 * [**NetEase UU Remote (GameViewer)**](https://uuyc.163.com/) for reliable low-latency remote access.
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (MIT License · AoyamaShou, zephyr4123, and upstream contributors including Nexmoe, 李小双, 11ze, rangerTao) for original product design, multi-remote architecture, dual-screen icon concept, state machines, device model catalog, and preview media assets.
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (MIT License · AoyamaShou, zephyr4123, and upstream contributors including Nexmoe, 李小双, 11ze, rangerTao) for original product design, multi-remote architecture, AskLink/CrossDesk adapter designs, dual-screen icon concept, state machines, device model catalog, and preview media assets.
 * [**CrossDesk**](https://github.com/kunkundi/crossdesk) (GPL-3.0) for free open-source remote access; SnugWin interacts strictly via observable behavior and contains none of its code.
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs) (MIT License) for Windows IddCx virtual display driver & named-pipe IPC.
-* **Contributors**: [@WilliamLambertCN](https://github.com/WilliamLambertCN) (PR #1), [@Jym2004](https://github.com/Jym2004) (PR #2), and [@orion-wh](https://github.com/orion-wh) (PR #3).
+* **Contributors**: [@WilliamLambertCN](https://github.com/WilliamLambertCN) (PR #1), [@Jym2004](https://github.com/Jym2004) (PR #2), [@orion-wh](https://github.com/orion-wh) (PR #3), and [@NineNightMeow](https://github.com/NineNightMeow) (PR #4).
 
 ---
 

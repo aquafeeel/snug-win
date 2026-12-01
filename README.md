@@ -10,7 +10,7 @@
 
 远程 Windows 的显示与触控增强<br>每台设备专属屏幕（最多 4 块） · 原生触屏手势 · App 资源库 · 应用内自动更新
 
-<p>已支持的远控<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU远程</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a></p>
+<p>已支持的远控<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU远程</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a>&emsp;&emsp;<a href="https://www.asklink.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="40" align="absmiddle" alt=""> <b>连连控</b></a></p>
 
 [![最新版本](https://img.shields.io/github/v/release/nicocart/snug-win?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=blue)](https://github.com/nicocart/snug-win/releases/latest) [![CI](https://github.com/nicocart/snug-win/actions/workflows/ci.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/ci.yml) [![Release](https://github.com/nicocart/snug-win/actions/workflows/release.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/release.yml) ![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6) ![.NET 10 LTS](https://img.shields.io/badge/.NET-10%20LTS-512BD4) [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-green)](LICENSE)
 
@@ -23,14 +23,17 @@
 
 </div>
 
-> [!IMPORTANT]
-> **新增 CrossDesk**：已支持免费、开源的远控软件 [CrossDesk](https://github.com/kunkundi/crossdesk)，屏幕、原生手势与 App 资源库同 UU远程；首次使用参见[快速上手](#-快速上手)。
->
-> **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk。
->
-> **立场**：SnugWin 为独立社区项目，与 UU远程 无商业关联。是否开通 VIP，请依自身对 UU远程 的需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。
+<img src="https://dl.zephyrxiang.com/snug/media/notice-banner-zh.70ac0287.png" width="100%" alt="公告栏">
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.10.0`）的产品体验、多屏多远控适配与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk** 打造。
+| 日期 | 公告 |
+| :--- | :--- |
+| **2026‑11‑30** | 🆕 **新增连连控**：已支持 [连连控](https://www.asklink.com)（AskLink），屏幕、分辨率调节与 App 资源库同 UU远程；连连控移动端单指滑用于本地平移画面，滚动改为按住约半秒再拖，参见[原生手势](#原生手势与悬浮操作条)；首次使用参见[快速上手](#-快速上手)。 |
+| **2026‑11‑26** | ℹ️ **关于向日葵**：上游社区另已有向日葵官方适配的 [Snug · 向日葵版](https://github.com/skyvense/snug-sunlogin)（独立维护、含 Windows 端）；向日葵用户请至该仓库获取支持。 |
+| **2026‑11‑23** | 🆕 **新增 CrossDesk**：已支持免费、开源的远控软件 [CrossDesk](https://github.com/kunkundi/crossdesk)，支持持久宿主日志识别、`CSDM` 隐私触控直通与空闲无感重启；首次使用参见[快速上手](#-快速上手)。 |
+| **2026‑11‑18** | 💎 **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk 或连连控。 |
+| **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
+
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.11.0`）的产品体验、多屏多远控适配与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）** 打造。
 
 ---
 
@@ -50,7 +53,7 @@
 | `virtual-display-driver-0.3.1-x64.zip` | 独立驱动包（备用） | 单独提供的虚拟显示器驱动 + `install-driver.cmd`（`setup.exe` 与便携版均已内置） |
 | `checksums.txt` | 安全校验 | 所有发布资产的 SHA-256 校验和 |
 
-> SnugWin 仅需安装于被控 Windows 电脑；控制端（iPhone、安卓手机、平板或另一台电脑）只需安装 UU远程 或 CrossDesk，无需额外安装任何 App。
+> SnugWin 仅需安装于被控 Windows 电脑；控制端（iPhone、安卓手机、平板或另一台电脑）只需安装 UU远程、CrossDesk 或连连控，无需额外安装任何 App。
 
 ---
 
@@ -58,17 +61,18 @@
 
 按所用远控操作；首次设置后，日常直接连接即可。
 
-| 步骤 | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU远程（GameViewer） | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk |
-| :--- | :--- | :--- |
-| **1. 远控** | Windows 与手机均安装 [UU远程](https://uuyc.163.com/) | Windows 与手机均安装 [CrossDesk](https://github.com/kunkundi/crossdesk) |
-| **2. 启动与驱动** | 安装并运行 SnugWin（首次若提示缺驱动，点击顶部「立即一键安装驱动」） | 同左 |
-| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，再点击设置页顶部 **「一键重启远控」**（重启 `CrossDeskService` 与 CrossDesk 以识别新屏） |
-| **4. 手机模式** | 开箱即用，无需切换 | 在手机端悬浮菜单/设置中将 **「相对鼠标」切换为「绝对鼠标」**（支持 CrossDesk 隐私屏） |
-| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 |
-| **6. 结束 / 退出** | 断开或「退出手机屏」后窗口归位并撤除虚拟屏（设为「常驻」除外） | 断开后自动把窗口归位并保留提前准备的屏幕（空闲时防误滑入）；手机端「退出手机屏」仅还原窗口、保留屏幕 |
+| 步骤 | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU远程（GameViewer） | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk | <img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="20" align="absmiddle" alt=""> 连连控（AskLink） |
+| :--- | :--- | :--- | :--- |
+| **1. 远控** | Windows 与手机均安装 [UU远程](https://uuyc.163.com/) | Windows 与手机均安装 [CrossDesk](https://github.com/kunkundi/crossdesk) | Windows 与手机均安装 [连连控](https://www.asklink.com) |
+| **2. 启动与驱动** | 安装并运行 SnugWin（首次若提示缺驱动，点击顶部「立即一键安装驱动」） | 同左 | 同左 |
+| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，再点击设置页顶部 **「一键重启远控」**（重启 `CrossDeskService` 与 CrossDesk 以识别新屏） | 建议在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，屏幕随即上线（下次连接直接可见） |
+| **4. 手机模式** | 开箱即用，无需切换 | 在手机端悬浮菜单/设置中将 **「相对鼠标」切换为「绝对鼠标」**（支持 CrossDesk 隐私屏） | 每次连接后，在控制面板将输入模式选为 **「触控」**（默认为「光标」） |
+| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 | 连接 Windows，在控制面板切换显示器，选末尾一项（或切换对应屏幕） |
+| **6. 结束 / 退出** | 断开或「退出手机屏」后窗口归位并撤除虚拟屏（设为「常驻」除外） | 断开后自动把窗口归位并保留提前准备的屏幕（空闲时防误滑入）；手机端「退出手机屏」仅还原窗口、保留屏幕 | 同 UU远程；滚动为按住约半秒再拖，参见[原生手势](#原生手势与悬浮操作条) |
 
 - **平板、电脑或横屏手机**：先在 **设置 → 多屏管理** 添加对应屏幕，连接后在远控中选择该屏
-- **CrossDesk 何时再重启**：仅在新增/改比例虚拟屏，或开机后 CrossDesk 先于 SnugWin 启动时，点击设置页 **「一键重启远控」** 即可
+- **CrossDesk 何时再重启**：仅在新增/改比例虚拟屏，或开机后 CrossDesk 先于 SnugWin 启动时，点击设置页 **「一键重启远控」** 即可（开启「空闲时自动静默重启 CrossDesk」后可自动后台完成）
+- **连连控未开启「提前准备虚拟屏」时**：Snug 的屏在连接后建立，本次连接的显示器列表中没有它，托盘与设置顶部会提示「重新连接 连连控 以识别新屏幕」；断开后 **15 秒内**重新连接即可选择
 
 ---
 
@@ -81,7 +85,7 @@
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/compare-uu-original.cf4158d1.png" width="36%" alt="原版远控：整块桌面缩小显示于手机屏幕"> <img src="https://dl.zephyrxiang.com/snug/media/phone-claude-code.93e21d9d.png" width="36%" alt="Snug：窗口铺满全屏，字号放大"><br><sub>同一内容 · 左：原版远控 · 右：Snug 效果示意</sub></p>
 
 * **竖屏、横屏**：按机型计算比例并经 Windows CCD 高 DPI 呈现；横屏适合代码、终端与宽幅页面
-* **专属虚拟屏**：支持 **UU远程** 四路探测（GameViewer 覆盖窗、UIA 控制器列表、`GameViewerServer` 推流日志增长与 TCP 辅助诊断）与 **CrossDesk**（支持 `CrossDeskService` 持久宿主日志识别与进程存活检测）；通过 `virtual-display-rs` 按 SnugWin 归属 ID 隔离管理，只清理自身虚拟屏
+* **专属虚拟屏**：支持 **UU远程** 四路探测（GameViewer 覆盖窗、UIA 控制器列表、`GameViewerServer` 推流日志增长与 TCP 辅助诊断）、**CrossDesk**（`CrossDeskService` 持久宿主日志与进程存活检测）与 **连连控（AskLink）**（受控悬浮窗探测与按连接认屏追踪）；通过 `virtual-display-rs` 按 SnugWin 归属 ID 隔离管理，只清理自身虚拟屏
 * **窗口铺满**：选中的窗口通过 DWM 扩展边框补偿精确贴满手机屏
 * **字号放大**：终端、VS Code、Cursor 等编辑器自动放大字号，按 App 分别记忆，并在恢复原位时自动缩回
 * **同会话重进手机屏**：在手机端退出手机屏后，本次会话期间会在主屏右下角保留轻量化 **「进入手机屏」** 悬浮胶囊并在托盘提供重进入口，随时一键恢复竖屏
@@ -92,17 +96,19 @@
 
 远程客户端手机端常沿用触控板鼠标逻辑；SnugWin 通过独立高优先级 `WH_MOUSE_LL` 钩子 + 异步重放队列（兼容 CrossDesk 隐私输入守卫标记透传），在手机屏与平板屏内按触屏习惯重新映射：
 
-| 手机上的操作 | 原版远控 | SnugWin 虚拟屏 |
-| :--- | :--- | :--- |
-| 单指滑动 | 鼠标拖拽，容易误选文字 | 页面平滑滚动，松手带 60fps 惯性 |
-| 长按 0.5 秒后拖动 | 鼠标拖拽 | 精确还原按压原点划选文字；松手弹出 **「复制 \| 粘贴 \| 删除」** 悬浮操作条 |
-| 原地长按松开 | 普通左键点击 | 调出右键菜单（可在设置中单独关闭，避免 PowerShell 等终端误触发右键粘贴） |
-| 浏览器标签栏点击 | — | Edge / Chrome / Firefox 等原生标签页区域直通点击，零延迟切换 |
-| 仅接管注入事件 | — | 默认只翻译远控注入的触控，本机物理鼠标跨入虚拟屏仍保持原生操控（可在设置切换） |
+| 手机上的操作 | 原版远控 | SnugWin · UU远程、CrossDesk | SnugWin · 连连控（AskLink） |
+| :--- | :--- | :--- | :--- |
+| 单指滑动 | 鼠标拖拽，容易误选文字 | 页面平滑滚动，松手带 60fps 惯性 | 不可用：连连控手机端本地用于平移画面 |
+| 长按约 0.5 秒后拖动 | 鼠标拖拽 | 精确还原按压原点划选文字；松手弹出 **「复制 \| 粘贴 \| 删除」** 悬浮操作条 | 页面平滑滚动，松手带 60fps 惯性 |
+| 长按松开 | 普通左键点击 | 调出右键菜单（可在设置中单独关闭，避免终端误触发右键粘贴） | 右键菜单（长按约 1 秒由连连控触发） |
+| 浏览器标签栏点击 | — | Edge / Chrome / Firefox 等原生标签页区域直通点击，零延迟切换 | 同左 |
+| 仅接管注入事件 | — | 默认只翻译远控注入的触控，本机物理鼠标跨入虚拟屏仍保持原生操控（可在设置切换） | 同左 |
 
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-demo.2cee4e81.webp" width="30%" alt="实机演示：打开窗口、弹出键盘输入命令、单指滚动、返回列表"> <img src="https://dl.zephyrxiang.com/snug/media/phone-context-menu.997dd70f.png" width="30%" alt="长按调出右键菜单"><br><sub>单指滚动 · 长按调出右键菜单</sub></p>
 
-> 划选悬浮操作条会自动识别当前窗口类型：**复制**在终端自动发送 `Ctrl+Shift+C`、普通窗口发送 `Ctrl+C`；**粘贴**在 Windows Terminal 自动发送 `Ctrl+Shift+V`、其他应用发送 `Ctrl+V`；**删除**发送 `Backspace` 清除可编辑选区而不覆盖剪贴板。**CrossDesk** 手机端须选「绝对鼠标」以启用触控手势翻译。
+> 划选悬浮操作条会自动识别当前窗口类型：**复制**在终端自动发送 `Ctrl+Shift+C`、普通窗口发送 `Ctrl+C`；**粘贴**在 Windows Terminal 自动发送 `Ctrl+Shift+V`、其他应用发送 `Ctrl+V`；**删除**发送 `Backspace` 清除可编辑选区而不覆盖剪贴板。
+> - **CrossDesk**：手机端须选「绝对鼠标」以启用触控手势翻译。
+> - **连连控**：手机端须选「触控」。滚动改为按住约半秒再拖动，同样跟手并保留 60fps 惯性；长按约 1 秒为右键；拖选文字不可用。**单指滑不能滚动的原因**：连连控手机端在本地把单指滑用于平移画面，不发送至被控端（上游实机核实）；SnugWin 运行在被控电脑上，收不到的操作无从转换，只能由连连控客户端开放。
 
 ### 平板：铺满 · 原生手势
 
@@ -139,7 +145,7 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 <p align="center"><img src="https://dl.zephyrxiang.com/snug/media/uu-screen-list.a161e201.png" width="48%" alt="远控屏幕菜单中的多块 Snug 虚拟屏"><br><sub>远控屏幕列表中的多块 Snug 虚拟屏示意</sub></p>
 
 * **一机两向 / 多机轮换 / 跨设备**：同一台手机可设竖屏与横屏各一块（支持一键添加另一方向），也可手机、平板、电脑各设一块按需切换
-* **设为常驻屏 / 提前准备虚拟屏**：可将任意虚拟屏设为常驻，或开启「提前准备虚拟屏」配合 CrossDesk 等启动时认屏的远控（支持空闲时后台静默重启 CrossDesk 无感刷新屏幕列表）
+* **设为常驻屏 / 提前准备虚拟屏**：可将任意虚拟屏设为常驻，或开启「提前准备虚拟屏」配合 CrossDesk（启动时认屏，支持空闲时后台静默重启无感刷新）与连连控（连接时认屏）使用；设置页提供「为什么？」气泡说明各家远控何时识别新屏
 * **全机型比例库与自定义比例**：内置 `Assets/device-models.json`（覆盖 19 个品牌、约 785 款手机与 46 款平板，以及常见电脑分辨率），支持 UU 控制端按设备名自动匹配机型与快速通用比例；手机、平板支持「自定义比例」（如 `9 × 20`），电脑支持「自定义分辨率」（如 `1920 × 1080`）
 
 ### 分辨率
@@ -178,7 +184,7 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 | 打开窗口 | 轻点窗口卡片即铺满手机屏；轻点 App 激活或拉起最近窗口 |
 | 新建窗口 | 轻点 App 卡片右上角「新建窗口」，新窗口直接按手机屏宽度打开 |
 | 关闭 / 退出 | 轻点关闭或退出后需再点一次确认，防误触；10 秒未退出时支持强制结束 |
-| 退出手机屏 | 轻点右上角「退出手机屏」并确认，窗口归位、手机屏撤除（CrossDesk 下还原窗口并保留屏幕） |
+| 退出手机屏 | 轻点右上角「退出手机屏」并确认，窗口归位、手机屏撤除（CrossDesk 下还原窗口并保留屏幕；连连控下退出后请在控制面板切换显示器） |
 
 ### 与 iPhone 一致的操作
 
@@ -216,7 +222,7 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 
 ## 📦 安装与更新
 
-> **系统要求**：Windows 10（2004+）/ Windows 11 x64，本机已安装 [网易 UU远程（GameViewer）](https://uuyc.163.com/) 或 [CrossDesk](https://github.com/kunkundi/crossdesk)。
+> **系统要求**：Windows 10（2004+）/ Windows 11 x64，本机已安装 [网易 UU远程（GameViewer）](https://uuyc.163.com/)、[CrossDesk](https://github.com/kunkundi/crossdesk) 或 [连连控（AskLink）](https://www.asklink.com)。
 
 ### 方式一：一键安装包（推荐）
 
@@ -238,9 +244,9 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 
 ## 🧭 使用方式
 
-1. 确保电脑端已运行 SnugWin 与 **UU远程** 或 **CrossDesk**（若使用 CrossDesk，建议在「多屏管理」开启「提前准备虚拟屏」并用「一键重启远控」刷新其显示列表）；
-2. 手机或平板连入本机后，在远控的屏幕选择器中切换到「Snug 手机屏」（CrossDesk 请在手机端将鼠标模式设为「绝对鼠标」）；
-3. 首次使用可在 App 资源库右上角选择手机机型比例（换比例后 UU 侧切一次屏再切回，CrossDesk 点击设置页「一键重启远控」即可精确对齐点按坐标）；
+1. 确保电脑端已运行 SnugWin 与 **UU远程**、**CrossDesk** 或 **连连控**（使用 CrossDesk / 连连控时，建议在「多屏管理」开启「提前准备虚拟屏」，CrossDesk 还可通过「一键重启远控」或空闲静默重启刷新显示列表）；
+2. 手机或平板连入本机后，在远控的屏幕选择器中切换到「Snug 手机屏」（CrossDesk 请在手机端选「绝对鼠标」，连连控请在每次连接后将输入模式选为「触控」）；
+3. 首次使用可在 App 资源库右上角选择手机机型比例（换比例后 UU 侧切一次屏再切回，CrossDesk 点击设置页「一键重启远控」，连连控断开后 15 秒内重连即可精确对齐点按坐标）；
 4. 轻点 App 或窗口开始使用；断开远程连接后，SnugWin 自动把窗口还原回原位、恢复字号并按配置撤除或保留虚拟屏。
 
 > 💡 建议在远控端将画质调至最高：画质较低时画面模糊，平板上尤为明显；平板仍偏软时，可将分辨率调至「最清晰」，参见 [分辨率](#分辨率)。
@@ -266,16 +272,18 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 | 依赖虚拟屏驱动管道 | 需要系统存在 `virtual-display-rs` 命名管道 `\\.\pipe\virtualdisplaydriver`；如未就绪，可在设置页「驱动与日志」点击「安装 / 修复驱动」 |
 | 需要管理员权限 | 为跨 UIPI 操控高权限窗口、设置 CCD 显示模式、重启远控服务及接管注入触控，清单需 `requireAdministrator`；正因如此开机自启依赖任务计划而非传统 `HKCU\Run` |
 | 多屏与设备并发 | 支持最多同时启用 **4 块虚拟屏**（手机、平板、电脑混合配置）；同一时刻由当前主连接远控接管 |
-| CrossDesk 启动认屏 | CrossDesk 仅在启动时枚举显示器，须开启「提前准备虚拟屏」并在新增/改比例后点一次「一键重启远控」 |
-| 换机型比例后点按对齐 | 更改手机分辨率比例后，UU 侧需切换一次屏幕再切回，CrossDesk 可点击设置页顶部「一键重启远控」重新枚举 |
-| 仅 Windows 11/10 x64 | 在 Windows 11 x64 + UU远程 / CrossDesk 实测验证；Windows 10 2004+ 理论支持 |
+| CrossDesk 启动认屏 | CrossDesk 仅在启动时枚举显示器，须开启「提前准备虚拟屏」并在新增/改比例后点一次「一键重启远控」（或开启空闲静默重启） |
+| 连连控连接时认屏 | 连连控仅在建立连接那一刻列出显示器：未开启「提前准备虚拟屏」时，新屏须断开后 15 秒内重新连接方可选择；开启后连接即可选择 |
+| 连连控单指滑不发送 | 连连控手机端在本地将单指滑用于平移画面，被控电脑收不到该事件；滚动请改用按住约半秒再拖动，拖选文字不可用 |
+| 换机型比例后点按对齐 | 更改手机分辨率比例后，UU 侧需切换一次屏幕再切回，CrossDesk 点击「一键重启远控」，连连控断开重连即可同步精确点按 |
+| 仅 Windows 11/10 x64 | 在 Windows 11 x64 + UU远程 / CrossDesk 实测验证；连连控 Windows 适配器按上游协议与跨平台逻辑同步适配，待 Windows 实机进一步核验细节；Windows 10 2004+ 理论支持 |
 
 ---
 
 ## 🔧 开发
 
 * **技术栈**：C# / `.NET 10 LTS` / WPF (`PerMonitorV2`) + `Win32 / UIAutomation / CCD / WH_MOUSE_LL` + `Inno Setup 6`
-* **三层架构**：`SnugWin.Core`（纯逻辑、多远控状态机与触控归一化）→ `SnugWin.Windows`（显示、搬窗、输入钩子、UU / CrossDesk 传感、自启与更新）→ `SnugWin.App`（现代深色 WPF 界面与托盘宿主）
+* **三层架构**：`SnugWin.Core`（纯逻辑、多远控状态机与触控归一化）→ `SnugWin.Windows`（显示、搬窗、输入钩子、UU / CrossDesk / 连连控传感、自启与更新）→ `SnugWin.App`（现代浅/暗自适应 WPF 界面与托盘宿主）
 
 ```powershell
 # 构建（零警告门禁）并运行全部单元测试
@@ -306,10 +314,10 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 
 同样感谢以下项目与社区工作：
 
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供全部产品理念、核心状态机模型、多远控架构（含上游贡献者 Nexmoe 的 CrossDesk 初版适配及 李小双、11ze、rangerTao 等社区改进）、双屏叠片图标设计、机型库数据集及本页演示素材；
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供全部产品理念、核心状态机模型、多远控架构（含上游贡献者 Nexmoe 的 CrossDesk 初版适配、连连控适配设计及 李小双、11ze、rangerTao 等社区改进）、双屏叠片图标设计、机型库数据集及本页演示素材；
 * [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按其公开日志与窗口/输入行为对接，不含其代码；
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs)（MIT License）：Windows IddCx 虚拟显示器驱动与命名管道服务；
-* **社区贡献者**：感谢 [@WilliamLambertCN](https://github.com/WilliamLambertCN)（PR #1：EDID 虚拟屏身份绑定、IPC 加固、固定竖屏像素与会话采样稳定性）、[@Jym2004](https://github.com/Jym2004)（PR #2：UIA 控制端读取与离屏唤醒、桌面端筛选、虚拟屏离线恢复与超级屏让路）与 [@orion-wh](https://github.com/orion-wh)（PR #3：显示拓扑竞态与幽灵容器冲突修复、连续失败熔断器、modeset 节流与开机防闪烁）。
+* **社区贡献者**：感谢 [@WilliamLambertCN](https://github.com/WilliamLambertCN)（PR #1：EDID 虚拟屏身份绑定、IPC 加固、固定竖屏像素与会话采样稳定性）、[@Jym2004](https://github.com/Jym2004)（PR #2：UIA 控制端读取与离屏唤醒、桌面端筛选、虚拟屏离线恢复与超级屏让路）、[@orion-wh](https://github.com/orion-wh)（PR #3：显示拓扑竞态与幽灵容器冲突修复、连续失败熔断器、modeset 节流与开机防闪烁）与 [@NineNightMeow](https://github.com/NineNightMeow)（PR #4：建屏期间物理显示器瞬时拓扑空窗容忍、发布前安全校验与显示变更后遗留屏清理）。
 
 ---
 
