@@ -19,6 +19,8 @@ internal sealed class DisplayOwnershipFixture : PhoneDisplayTopology, IVirtualDi
     public List<CherryMonitor> Present { get; } = [];
     public HashSet<Guid> History { get; } = [];
     public List<MonitorSnapshot> Desktop { get; } = [];
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromMilliseconds(35);
+    public Func<IReadOnlyList<MonitorSnapshot>>? ActiveSnapshot { get; set; }
     public Func<CherryMonitor, string?>? AttachAs { get; set; }
     public Action<uint>? Arrive { get; set; }
     public Action<int>? BeforeStateRead { get; set; }
@@ -30,7 +32,7 @@ internal sealed class DisplayOwnershipFixture : PhoneDisplayTopology, IVirtualDi
     public List<int> ScaleRequests { get; } = [];
 
     public PhoneDisplayService Service(SnugPaths? paths = null) =>
-        new(this, paths, () => PipeUp, this, TimeSpan.FromMilliseconds(35));
+        new(this, paths, () => PipeUp, this, Timeout);
 
     public CherryMonitor Plug(uint id)
     {
@@ -63,7 +65,7 @@ internal sealed class DisplayOwnershipFixture : PhoneDisplayTopology, IVirtualDi
         DuringInspection?.Invoke(scan);
         return scan;
     }
-    public override IReadOnlyList<MonitorSnapshot> Active() => Desktop.ToArray();
+    public override IReadOnlyList<MonitorSnapshot> Active() => ActiveSnapshot?.Invoke() ?? Desktop.ToArray();
     public override IReadOnlyList<uint> LegacyProfileIds() => Profile;
     public override void RestoreCursorIfStranded() { }
 

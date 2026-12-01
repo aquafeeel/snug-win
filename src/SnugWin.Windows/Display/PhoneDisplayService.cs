@@ -24,6 +24,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     private sealed record UnconfirmedRequest(VddMonitor Monitor, HashSet<Guid> PriorKnownContainers);
 
     private static readonly TimeSpan OnlineTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DisplayLossConfirmation = TimeSpan.FromSeconds(3);
     private readonly IVirtualDisplayIpc _ipc;
     private readonly DisplayOwnership _ownership;
     private readonly Func<bool> _isPipeAvailable;
@@ -63,6 +64,9 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
                 if (!_ready.ContainsKey(receipt.DriverId))
                     await RemoveOwnedAsync(receipt, ct).ConfigureAwait(false);
             }
+            foreach (var (id, target) in _retiring.ToArray())
+                if (!_ready.ContainsKey(id) && await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
+                    _retiring.TryRemove(id, out _);
             if (_unconfirmed.Count > 0 || _ownership.PendingAll().Count > 0)
             {
                 var state = await DriverStateAsync(ct).ConfigureAwait(false);
@@ -132,17 +136,27 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         _lastModesetAt = DateTimeOffset.Now;
     }
 
-    private void EnsureNonCherryIntact(IReadOnlyList<(uint StableId, bool IsPrimary)> baseline)
+    private async Task<IReadOnlyList<MonitorSnapshot>> EnsureNonCherryIntactAsync(
+        IReadOnlyList<(uint StableId, bool IsPrimary)> baseline, IReadOnlyList<MonitorSnapshot> active, CancellationToken ct)
     {
-        if (baseline.Count == 0) return;
-        var active = _topology.Active();
-        var activeIds = active.Where(m => m.Cherry is null).Select(m => m.StableId).ToHashSet();
-        foreach (var (stableId, wasPrimary) in baseline)
+        if (baseline.Count == 0) return active;
+        var confirmation = _timeout < DisplayLossConfirmation ? _timeout : DisplayLossConfirmation;
+        var timer = Stopwatch.StartNew();
+        while (true)
         {
-            if (!activeIds.Contains(stableId))
-                throw Failed(wasPrimary
+            ct.ThrowIfCancellationRequested();
+            var activeIds = active.Where(m => m.Cherry is null).Select(m => m.StableId).ToHashSet();
+            if (baseline.All(display => activeIds.Contains(display.StableId))) return active;
+            var remaining = confirmation - timer.Elapsed;
+            if (remaining <= TimeSpan.Zero)
+            {
+                bool primaryMissing = baseline.Any(display => display.IsPrimary && !activeIds.Contains(display.StableId));
+                throw Failed(primaryMissing
                     ? "建屏过程中原主显示器脱离活动桌面，已中止以保护桌面输出"
                     : "建屏过程中原有非 Cherry 显示器脱离活动桌面，已中止", isSafetyAbort: true);
+            }
+            await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
+            active = _topology.Active();
         }
     }
 
@@ -284,9 +298,19 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             _unconfirmed.Remove(proof.DriverId);
             _ownership.Record(proof);
             await WaitForDesktopAsync(proof, fit, baselineNonCherry, ct).ConfigureAwait(false);
-            EnsureNonCherryIntact(baselineNonCherry);
+            await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
             await ApplyWidthAsync(proof, fit, fit.BaseWidth, ct).ConfigureAwait(false);
-            EnsureNonCherryIntact(baselineNonCherry);
+            var active = await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
+            var target = active.Where(m => m.Cherry == proof).Take(2).ToArray();
+            var (width, height) = fit.PixelSize(fit.BaseWidth);
+            int? dpi = target.Length == 1 ? target[0].ResolveDpiScalePercent(fit.TargetDpiPercent(fit.BaseWidth)) : null;
+            if (target.Length == 1 && target[0].IsPrimary)
+                throw Failed($"Cherry 手机屏 #{proof.DriverId} 在发布前成为主显示器，已中止以保护桌面输出", isSafetyAbort: true);
+            if (target.Length != 1 || !target[0].HasDedicatedTarget
+                || target[0].Mode.Width != width || target[0].Mode.Height != height
+                || Math.Abs(target[0].Mode.RefreshRate - 60.0) >= 1.0
+                || dpi is null || target[0].Mode.DpiScalePercent != dpi)
+                throw Failed($"Cherry 手机屏 #{proof.DriverId} 在发布前已不满足独立显示模式");
             ct.ThrowIfCancellationRequested();
             _ready[monitor.Id] = new(
                 proof,
@@ -370,29 +394,33 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         string? attachedName = null;
         var sinceAttempt = Stopwatch.StartNew();
         bool attempted = false;
-        MonitorSnapshot? Observe()
-        {
-            EnsureNonCherryIntact(baselineNonCherry);
-            var online = _topology.Online(target, attachedName);
-            if (online is not null) return online;
-            if (attachedName is not null) return null;
-            if (attempted && sinceAttempt.ElapsedMilliseconds < 1500) return null;
-            attempted = true;
-            sinceAttempt.Restart();
-            attachedName = _topology.Attach(target, w, h);
-            return attachedName is null ? null : _topology.Online(target, attachedName);
-        }
         await ThrottleModesetAsync(ct).ConfigureAwait(false);
-        if (await PollAsync(Observe, _timeout, ct).ConfigureAwait(false) is null)
+        var timer = Stopwatch.StartNew();
+        while (true)
         {
-            EnsureNonCherryIntact(baselineNonCherry);
-            var activeCherry = _topology.Active()
-                .Where(m => m.Cherry is not null)
-                .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}")
-                .ToArray();
-            Log.Warn($"Cherry 手机屏 #{target.DriverId} 桌面上线超时（attachedName={attachedName ?? "null"}, activeCherry=[{string.Join(";", activeCherry)}]）");
-            throw new PhoneScreenException(PhoneScreenErrorKind.NeverOnline);
+            ct.ThrowIfCancellationRequested();
+            var active = await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
+            var online = active.FirstOrDefault(m => m.Cherry == target);
+            if (online is not null && online.HasDedicatedTarget && !online.IsPrimary
+                && (attachedName is null || online.DeviceName.Equals(attachedName, StringComparison.OrdinalIgnoreCase))) return;
+            if (timer.Elapsed >= _timeout) break;
+            if (attachedName is null && (!attempted || sinceAttempt.ElapsedMilliseconds >= 1500))
+            {
+                attempted = true;
+                sinceAttempt.Restart();
+                attachedName = _topology.Attach(target, w, h);
+            }
+            var remaining = _timeout - timer.Elapsed;
+            if (remaining > TimeSpan.Zero)
+                await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100), ct).ConfigureAwait(false);
         }
+        await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
+        var activeCherry = _topology.Active()
+            .Where(m => m.Cherry is not null)
+            .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}")
+            .ToArray();
+        Log.Warn($"Cherry 手机屏 #{target.DriverId} 桌面上线超时（attachedName={attachedName ?? "null"}, activeCherry=[{string.Join(";", activeCherry)}]）");
+        throw new PhoneScreenException(PhoneScreenErrorKind.NeverOnline);
     }
 
     public async Task<bool> ReshapeAsync(uint displayId, ScreenFit fit, CancellationToken ct = default)
@@ -439,6 +467,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
             if (_topology.Online(old.Target) is { } previous && WidthIn(old.Fit, previous) is not null)
             {
                 _unconfirmed.Remove(id);
+                _retiring.TryRemove(id, out _);
                 _ready[id] = old;
             }
             else if (!await RemoveOwnedAsync(old.Target, CancellationToken.None).ConfigureAwait(false))
