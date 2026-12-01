@@ -365,6 +365,7 @@ public sealed class DisplayOwnershipSafetyTests
         var physical = Monitor(@"\\.\DISPLAY1", primary: true);
         rig.Desktop.Add(physical);
         int postScaleSamples = 0;
+        bool targetIsPrimary = true;
         rig.ActiveSnapshot = () =>
         {
             if (rig.Writes.Count < 2) return rig.Desktop.ToArray();
@@ -373,7 +374,7 @@ public sealed class DisplayOwnershipSafetyTests
                 0 => rig.Desktop.ToArray(),
                 1 => rig.Desktop.Where(m => m.Cherry is not null).ToArray(),
                 _ when failure == "offline" => rig.Desktop.Where(m => m.Cherry is null).ToArray(),
-                _ => rig.Desktop.Select(m => m.Cherry is null ? m with { IsPrimary = false } : m with { IsPrimary = true }).ToArray()
+                _ => rig.Desktop.Select(m => m.Cherry is null ? m with { IsPrimary = !targetIsPrimary } : m with { IsPrimary = targetIsPrimary }).ToArray()
             };
         };
         rig.AttachAs = target =>
@@ -389,6 +390,12 @@ public sealed class DisplayOwnershipSafetyTests
         Assert.Equal(failure == "primary", ex.IsSafetyAbort);
         Assert.Null(svc.FitOf(0));
         if (failure == "offline") Assert.Equal([0u], rig.Removes);
-        else Assert.Empty(rig.Removes);
+        else
+        {
+            Assert.Empty(rig.Removes);
+            targetIsPrimary = false;
+            await svc.CleanupOrphansAsync();
+            Assert.Equal([0u], rig.Removes);
+        }
     }
 }

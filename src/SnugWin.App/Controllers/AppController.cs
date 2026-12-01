@@ -589,7 +589,12 @@ public sealed class AppController : ILogSink
         var now = DateTimeOffset.Now;
         if (now - _lastDisplayChangeHandled < DisplaySettingsChangeDebounce) return;
         _lastDisplayChangeHandled = now;
-        _dispatcher.BeginInvoke(() => _desks.DisplaysChanged());
+        _dispatcher.BeginInvoke(new Action(async () =>
+        {
+            try { await _displays.CleanupOrphansAsync(); }
+            catch (Exception ex) { Log.Warn($"显示拓扑变化后的遗留屏清理失败：{ex.Message}"); }
+            _desks.DisplaysChanged();
+        }));
     }
 
     private void SyncTouchRegion()

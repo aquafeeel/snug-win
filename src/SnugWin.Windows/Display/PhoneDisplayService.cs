@@ -64,6 +64,9 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
                 if (!_ready.ContainsKey(receipt.DriverId))
                     await RemoveOwnedAsync(receipt, ct).ConfigureAwait(false);
             }
+            foreach (var (id, target) in _retiring.ToArray())
+                if (await RemoveOwnedAsync(target, ct).ConfigureAwait(false))
+                    _retiring.TryRemove(id, out _);
             if (_unconfirmed.Count > 0 || _ownership.PendingAll().Count > 0)
             {
                 var state = await DriverStateAsync(ct).ConfigureAwait(false);
