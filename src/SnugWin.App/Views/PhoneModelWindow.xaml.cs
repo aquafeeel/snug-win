@@ -131,7 +131,8 @@ public partial class PhoneModelWindow : Window
 
         var cfg = _targetScreenId is not null ? _controller.GetScreenConfig(_targetScreenId) : null;
         var cur = cfg?.Device ?? _controller.Config.Phone;
-        CurrentLabel.Text = $"{cur.Model ?? "自定义"}（{cur.Screen.SizeText(_orientation)}）";
+        string customLabel = cur.Kind.IsTouch() ? "自定义比例" : "自定义分辨率";
+        CurrentLabel.Text = $"{cur.Model ?? customLabel}（{cur.Screen.SizeText(_orientation)}）";
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
@@ -218,7 +219,7 @@ public partial class PhoneModelWindow : Window
         var custom = PhoneScreenSpecData.Custom(w, h);
         if (custom is null)
         {
-            System.Windows.MessageBox.Show("请输入有效的正整数分辨率或比例（1 ~ 20000）。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show("请输入有效的正整数比例或分辨率（1 ~ 20000）。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

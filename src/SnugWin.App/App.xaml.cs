@@ -65,10 +65,12 @@ public partial class App : System.Windows.Application
                 if (_reentryMenuItem is not null) _reentryMenuItem.Visible = _controller.CanReenterPhoneScreen;
                 if (_restartRemoteMenuItem is not null)
                 {
-                    bool unseen = !_controller.IsInReconnectGrace && _controller.ScreensUnseenBy is not null;
-                    _restartRemoteMenuItem.Visible = unseen;
-                    if (unseen)
-                        _restartRemoteMenuItem.Text = $"一键重启 {_controller.ScreensUnseenBy}（识别新屏）";
+                    bool canRestart = !_controller.IsInReconnectGrace
+                                      && _controller.CanRestartUnseenRemote
+                                      && _controller.ScreensUnseenBy is not null;
+                    _restartRemoteMenuItem.Visible = canRestart;
+                    if (canRestart)
+                        _restartRemoteMenuItem.Text = $"一键重启 {_controller.ScreensUnseenBy!.DisplayName}（识别新屏）";
                 }
                 if (_endSessionNowMenuItem is not null) _endSessionNowMenuItem.Visible = _controller.IsInReconnectGrace;
                 if (_clearMainScreenMenuItem is not null) _clearMainScreenMenuItem.Visible = !string.IsNullOrWhiteSpace(_controller.MainScreenId);

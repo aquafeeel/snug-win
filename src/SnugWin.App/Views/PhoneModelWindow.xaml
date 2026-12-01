@@ -69,7 +69,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="CustomHintText" Grid.Row="0" Text="自定义分辨率 / 比例（例如 1080 × 2400 或 1920 × 1080）"
+                        <TextBlock x:Name="CustomHintText" Grid.Row="0" Text="自定义比例（例如 9 × 20 或 1080 × 2400）"
                                    FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,9"/>
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
@@ -268,7 +268,7 @@
             </ListBox>
 
             <TextBlock Grid.Row="3" Margin="2,10,2,0" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
-                       Text="提示：更换比例在线生效；UU远程 切换一次屏幕再切回，CrossDesk 点击设置页「一键重启远控」即可同步精确点按。"/>
+                       Text="提示：更换比例在线生效；UU远程 切换一次屏幕再切回，CrossDesk 点击设置页「一键重启远控」，连连控断开后 15 秒内重连即可同步精确点按。"/>
         </Grid>
     </Grid>
 </Window>

@@ -469,9 +469,12 @@ public partial class PhoneHomeWindow : Window
             DeskNotice.QuitStalled q => ($"{q.App} 未退出", "强制退出将丢失未存储的内容"),
             DeskNotice.Reshaped => (
                 "屏幕比例已调整",
-                _controller.IsLaunchOnlyOwner
-                    ? "在设置页或托盘点击「一键重启远控」重新识别后，点按位置才准确"
-                    : "在远控中切到其他屏幕再切回，点按位置才准确"),
+                _controller.ActiveOwnerDiscovery switch
+                {
+                    SnugWin.Core.Remote.ScreenDiscovery.AtLaunch => "在设置页或托盘点击「一键重启远控」重新识别后，点按位置才准确",
+                    SnugWin.Core.Remote.ScreenDiscovery.PerConnection => "断开后 15 秒内重新连接远控，或在远控中切屏再切回，点按位置才准确",
+                    _ => "在远控中切到其他屏幕再切回，点按位置才准确"
+                }),
             DeskNotice.ReshapeFailed => ("屏幕未能调整", "下次连接时生效"),
             DeskNotice.KeptOnDismiss => ("窗口已还原", "屏幕保留，可在远控中切换屏幕"),
             DeskNotice.CircuitBreakerTripped => ("已触发建屏熔断保护", "防止屏幕闪烁，请确认驱动正常后在界面重新开启"),

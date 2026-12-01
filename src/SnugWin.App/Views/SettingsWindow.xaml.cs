@@ -7,6 +7,7 @@ using System.Windows;
 using SnugWin.App.Controllers;
 using SnugWin.Core.Config;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remote;
 using SnugWin.Core.Support;
 using SnugWin.Windows.Support;
 
@@ -56,6 +57,8 @@ public partial class SettingsWindow : Window
 
         LogBox.Text = string.Join(Environment.NewLine, _controller.GetRecentLogs()) + Environment.NewLine;
         LogBox.ScrollToEnd();
+        ManyScreensHelpLink.SetContent(ReadyNotice.ManyScreens);
+        ReadyHelpLink.SetContent(ReadyNotice.Why(_controller.RegisteredRemotes));
         _controller.RefreshRemoteInstalls();
         Refresh();
         SelectTab(initialTab);
@@ -147,7 +150,7 @@ public partial class SettingsWindow : Window
             }
 
             ElevationText.Text = _controller.IsElevated ? "管理员权限运行中" : "普通用户权限";
-            bool showRestartRemote = !_controller.IsInReconnectGrace && _controller.ScreensUnseenBy is not null;
+            bool showRestartRemote = !_controller.IsInReconnectGrace && _controller.CanRestartUnseenRemote;
             HeroEndNowBtn.Visibility = _controller.IsInReconnectGrace ? Visibility.Visible : Visibility.Collapsed;
             HeroRestartRemoteBtn.Visibility = showRestartRemote ? Visibility.Visible : Visibility.Collapsed;
             if (!_isRestartingRemote)
@@ -378,15 +381,26 @@ public partial class SettingsWindow : Window
 
         ScreensList.ItemsSource = rows;
         var launchOnly = _controller.LaunchOnlyRemotes;
-        bool showReadyToggle = launchOnly.Count > 0 || _controller.KeepScreensReady;
-        KeepScreensReadyCheck.Visibility = showReadyToggle ? Visibility.Visible : Visibility.Collapsed;
-        AutoRestartRemoteRow.Visibility = showReadyToggle ? Visibility.Visible : Visibility.Collapsed;
+        var perConnection = _controller.PerConnectionRemotes;
+        bool showReadyToggle = launchOnly.Count > 0 || perConnection.Count > 0 || _controller.KeepScreensReady;
+        bool showAutoRestart = launchOnly.Count > 0;
+        KeepScreensReadyRow.Visibility = showReadyToggle ? Visibility.Visible : Visibility.Collapsed;
+        AutoRestartRemoteRow.Visibility = showAutoRestart ? Visibility.Visible : Visibility.Collapsed;
+
+        bool hasRowBeforeAutoRestart = showReadyToggle;
+        AutoRestartRemoteRow.BorderThickness = hasRowBeforeAutoRestart ? new Thickness(0, 1, 0, 0) : new Thickness(0);
+        AutoRestartRemoteRow.Margin = hasRowBeforeAutoRestart ? new Thickness(0, 9, 0, 0) : new Thickness(0);
+        AutoRestartRemoteRow.Padding = hasRowBeforeAutoRestart ? new Thickness(0, 9, 0, 0) : new Thickness(0);
+
+        bool hasRowBeforeAutoMatch = showReadyToggle || showAutoRestart;
+        AutoMatchModelRow.BorderThickness = hasRowBeforeAutoMatch ? new Thickness(0, 1, 0, 0) : new Thickness(0);
+        AutoMatchModelRow.Margin = hasRowBeforeAutoMatch ? new Thickness(0, 9, 0, 0) : new Thickness(0);
+        AutoMatchModelRow.Padding = hasRowBeforeAutoMatch ? new Thickness(0, 9, 0, 0) : new Thickness(0);
+
         KeepScreensReadyCheck.IsChecked = _controller.KeepScreensReady;
         AutoRestartRemoteCheck.IsChecked = _controller.Config.AutoRestartUnseenRemote;
         AutoMatchModelCheck.IsChecked = _controller.Config.AutoMatchControllerModel;
-        KeepScreensReadyDetailText.Text = launchOnly.Count == 0
-            ? "SnugWin 启动时即建立屏幕"
-            : $"SnugWin 启动时即建立屏幕；配合空闲静默重启无需手动刷新 {string.Join("、", launchOnly)}";
+        KeepScreensReadyDetailText.Text = ReadyNotice.Detail(_controller.RegisteredRemotes);
 
         AddScreenLimitHint.Text = $"{screens.Count} / {ScreenConfig.Limit}";
         bool canAdd = screens.Count < ScreenConfig.Limit;
@@ -405,11 +419,7 @@ public partial class SettingsWindow : Window
             KeepScreensReadyCheck.IsChecked = false;
             _suppressEvents = false;
 
-            var launchOnly = _controller.LaunchOnlyRemotes;
-            string names = launchOnly.Count > 0 ? string.Join("、", launchOnly) : "远控";
-            string msg =
-                $"{names} 仅在启动时识别显示器，连接后新建的屏幕无法选择。\n\n" +
-                $"开启后，已启用的虚拟屏会常驻在线（无人远程时亦在线，本机指针无法进入），远程断开后会自动把窗口还原回主屏；重启 {names} 后即可选择。";
+            string msg = ReadyNotice.Confirm(_controller.LaunchOnlyRemotes, _controller.PerConnectionRemotes);
             var ans = System.Windows.MessageBox.Show(
                 msg,
                 "提前准备虚拟屏？",
