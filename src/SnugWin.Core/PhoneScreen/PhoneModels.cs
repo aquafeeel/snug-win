@@ -65,8 +65,9 @@ public static class DeviceKindExtensions
 public sealed record PhoneScreenSpecData(
     [property: JsonPropertyName("width")] int Width,
     [property: JsonPropertyName("height")] int Height,
-    [property: JsonPropertyName("points")] int? Points = null,
-    [property: JsonPropertyName("notch")] int? Notch = null)
+    [property: JsonPropertyName("points"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Points = null,
+    [property: JsonPropertyName("notch"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Notch = null,
+    [property: JsonPropertyName("usesNativeAspectRatio"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? UsesNativeAspectRatio = null)
 {
     [JsonIgnore]
     public bool IsValid => Width > 0 && Height > 0 && Width <= Height && (Points ?? 1) > 0 && (Notch ?? 0) >= 0;
@@ -217,7 +218,12 @@ public sealed class PhoneCatalog
                 if (entry.Screen is null || entry.Screen.Count != 2)
                     throw new PhoneCatalogException($"{rawBrand.Name} {entry.Name}：screen 要写成 [短边, 长边]");
 
-                var screen = new PhoneScreenSpecData(entry.Screen[0], entry.Screen[1], entry.Points, entry.Notch);
+                var screen = new PhoneScreenSpecData(
+                    entry.Screen[0],
+                    entry.Screen[1],
+                    entry.Points,
+                    entry.Notch,
+                    entry.UsesNativeAspectRatio);
                 var model = new PhoneModel(rawBrand.Name, entry.Name ?? string.Empty, screen, kind);
                 if (!screen.IsValid)
                     throw new PhoneCatalogException($"{model.Id}：分辨率要是正数、短边在前");
@@ -445,5 +451,6 @@ public sealed class PhoneCatalog
         public List<int>? Screen { get; set; }
         public int? Points { get; set; }
         public int? Notch { get; set; }
+        public bool? UsesNativeAspectRatio { get; set; }
     }
 }

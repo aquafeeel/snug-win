@@ -130,14 +130,17 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
     {
         double s = device.Width;
         double l = device.Height;
+        bool avoidsToolbar = device.UsesNativeAspectRatio != true;
 
         return (kind, orientation) switch
         {
             (DeviceKind.Phone, ScreenOrientation.Portrait) =>
-                new ScreenFit(l / s - 2.0 * UuInset / (device.Points ?? AssumedPoints), width),
+                new ScreenFit(
+                    l / s - (avoidsToolbar ? 2.0 * UuInset : 0.0) / (device.Points ?? AssumedPoints),
+                    width),
 
             (DeviceKind.Phone, ScreenOrientation.Landscape) =>
-                CreatePhoneLandscape(s, l, device.Points, width),
+                CreatePhoneLandscape(s, l, device.Points, avoidsToolbar, width),
 
             (DeviceKind.Tablet, _) =>
                 CreateTablet(s, l, device.Points, orientation, width),
@@ -152,10 +155,11 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         };
     }
 
-    private static ScreenFit CreatePhoneLandscape(double shortSide, double longSide, int? pointsSpec, int? chosen)
+    private static ScreenFit CreatePhoneLandscape(double shortSide, double longSide, int? pointsSpec, bool avoidsToolbar, int? chosen)
     {
         double points = pointsSpec ?? AssumedPoints;
-        double ratio = points / (longSide * points / shortSide - UuLandscapeInsets);
+        double insets = avoidsToolbar ? UuLandscapeInsets : 0.0;
+        double ratio = points / (longSide * points / shortSide - insets);
         return new ScreenFit(ratio, ScreenOrientation.Landscape, DeviceKind.Phone, null, chosen);
     }
 
