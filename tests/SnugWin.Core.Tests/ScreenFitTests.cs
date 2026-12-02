@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Touch;
 using Xunit;
@@ -62,4 +65,74 @@ public sealed class ScreenFitTests
         Assert.Equal(28.0, ScreenFit.HomeBarHeight(540));
         Assert.Equal(56.0, ScreenFit.HomeBarHeight(1080));
     }
+
+    [Fact]
+    public void EveryStepIsHiDPI_PhonePortrait()
+    {
+        for (int i = 80; i <= 240; i++)
+        {
+            double r = i / 100.0;
+            var f = new ScreenFit(r);
+            Assert.NotEmpty(f.Widths);
+            Assert.Empty(DoubledLessOne(f.Widths));
+            foreach (int w in f.Widths)
+            {
+                var size = f.Size(w);
+                Assert.True(size.Width >= ScreenFit.MinWidth && size.Height >= ScreenFit.MinLongSide, $"{r} {w}");
+                Assert.True(size.Width * 2 <= ScreenFit.MaxPixels.Width && size.Height * 2 <= ScreenFit.MaxPixels.Height, $"{r} {w}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(ScreenOrientation.Portrait)]
+    [InlineData(ScreenOrientation.Landscape)]
+    public void EveryStepIsHiDPI_Elsewhere(ScreenOrientation orientation)
+    {
+        int start = orientation == ScreenOrientation.Portrait ? 90 : 25;
+        int end = orientation == ScreenOrientation.Portrait ? 210 : 105;
+        var cap = orientation == ScreenOrientation.Portrait ? ScreenFit.MaxPixels : ScreenFit.LandscapeMaxPixels;
+        int?[] wanteds = [null, 300, 661, 952, 1470, 2560, 5000];
+
+        for (int i = start; i <= end; i++)
+        {
+            double r = i / 100.0;
+            foreach (int? wanted in wanteds)
+            {
+                var f = new ScreenFit(r, orientation, DeviceKind.Tablet, wanted);
+                Assert.NotEmpty(f.Widths);
+                Assert.True(f.Widths[^1] <= f.BaseWidth * 2, $"{r} {wanted}");
+                Assert.Empty(DoubledLessOne(f.Widths));
+                foreach (int w in f.Widths)
+                {
+                    var size = f.Size(w);
+                    Assert.True(Math.Max(size.Width, size.Height) >= 800 && Math.Min(size.Width, size.Height) >= 525, $"{r} {w}");
+                    Assert.True(size.Width * 2 <= cap.Width && size.Height * 2 <= cap.Height, $"{r} {w}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void SkipsDoubledLessOne()
+    {
+        var ipad9 = new PhoneScreenSpecData(1620, 2160, 810);
+        var fit = ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape);
+        Assert.Equal(871, fit.BaseWidth);
+        Assert.Equal(new SizeD(871, 653), fit.Size(fit.BaseWidth));
+        Assert.Equal(1731, fit.Widths[^1]);
+        Assert.DoesNotContain(1741, fit.Widths);
+        Assert.Empty(DoubledLessOne(fit.Widths));
+
+        var choice = new PhoneChoice(null, ipad9, DeviceKind.Tablet);
+        var res = ScreenResolution.Create(choice, ScreenOrientation.Landscape);
+        Assert.NotNull(res);
+        Assert.Equal(871, res!.MinWidth);
+        Assert.Equal(1731, res.MaxWidth);
+        Assert.Equal(1731, res.WidthFromStored(1741));
+        Assert.Equal(1731, ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape, width: 1741).BaseWidth);
+    }
+
+    internal static IReadOnlyList<int> DoubledLessOne(IReadOnlyList<int> widths) =>
+        widths.Where(width => widths.Any(w => 2 * w - 1 == width)).ToList();
 }

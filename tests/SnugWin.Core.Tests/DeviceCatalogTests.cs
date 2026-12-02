@@ -102,6 +102,30 @@ public sealed class DeviceCatalogTests
     }
 
     [Fact]
+    public void BundledFits()
+    {
+        var catalog = LoadBundledCatalog();
+        foreach (var model in catalog.Models)
+        {
+            foreach (var orientation in model.Kind.AllowedOrientations())
+            {
+                var fit = ScreenFit.FromDevice(model.Screen, model.Kind, orientation);
+                var cap = orientation == ScreenOrientation.Portrait ? ScreenFit.MaxPixels : ScreenFit.LandscapeMaxPixels;
+                Assert.NotEmpty(fit.Widths);
+                foreach (int w in fit.Widths)
+                {
+                    var size = fit.Size(w);
+                    Assert.True(Math.Max(size.Width, size.Height) >= 800 && Math.Min(size.Width, size.Height) >= 525, $"{model.Id} {orientation} {w}");
+                    Assert.True(size.Width * 2 <= cap.Width && size.Height * 2 <= cap.Height, $"{model.Id} {orientation} {w}");
+                }
+                Assert.Empty(ScreenFitTests.DoubledLessOne(fit.Widths));
+                int first = fit.RegistrationOrder[0];
+                Assert.True(fit.Size(first).Height * 2 >= cap.Height / 3.0, $"{model.Id} {orientation}");
+            }
+        }
+    }
+
+    [Fact]
     public void PhoneScreenSpecData_UsesNativeAspectRatio_JsonAndEquality()
     {
         var omitted = new PhoneScreenSpecData(1878, 2670, 669);

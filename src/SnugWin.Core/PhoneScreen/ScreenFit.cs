@@ -58,14 +58,11 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         int std = standard ?? MaxWidth;
         int baseWidth = Math.Clamp(chosen ?? std, std, MaxWidth);
         BaseWidth = baseWidth;
-        var widths = new List<int>();
-        for (int w = baseWidth; w <= MaxWidth; w += Step)
-            widths.Add(w);
-        if (widths.Count == 0) widths.Add(baseWidth);
-        Widths = widths;
+        var widths = Ladder(baseWidth, MaxWidth);
+        Widths = widths.Count > 0 ? widths : [baseWidth];
     }
 
-    private ScreenFit(double ratio, ScreenOrientation orientation, DeviceKind kind, int? wantedWidth, int? chosen = null)
+    internal ScreenFit(double ratio, ScreenOrientation orientation, DeviceKind kind, int? wantedWidth, int? chosen = null)
     {
         Kind = kind;
         Orientation = orientation;
@@ -88,16 +85,26 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         int minH = orientation == ScreenOrientation.Portrait ? MinLongSide : MinShortSide;
         int threshold = Math.Max(minW, (int)Math.Ceiling((minH - 0.5) / Ratio));
         int standard = Math.Min(Math.Max(wantedWidth ?? threshold, threshold), Math.Max(threshold, limit));
-        int top = standard + (Math.Min(standard * 2, Math.Max(standard, limit)) - standard) / Step * Step;
+        var topLadder = Ladder(standard, Math.Min(standard * 2, Math.Max(standard, limit)));
+        int top = topLadder.Count > 0 ? topLadder[^1] : standard;
         int clampedBase = Math.Clamp(chosen ?? standard, standard, Math.Max(standard, top));
         BaseWidth = clampedBase;
 
-        var list = new List<int>();
-        int maxRange = Math.Min(clampedBase * 2, Math.Max(clampedBase, limit));
-        for (int w = clampedBase; w <= maxRange; w += Step)
-            list.Add(w);
-        if (list.Count == 0) list.Add(clampedBase);
-        Widths = list;
+        var list = Ladder(clampedBase, Math.Min(clampedBase * 2, Math.Max(clampedBase, limit)));
+        Widths = list.Count > 0 ? list : [clampedBase];
+    }
+
+    /// <summary>
+    /// Enumerates widths from <paramref name="from"/> through <paramref name="through"/> in <see cref="Step"/> increments,
+    /// omitting any odd width equal to 2 * w - 1 for another width w in the ladder.
+    /// </summary>
+    internal static IReadOnlyList<int> Ladder(int from, int through)
+    {
+        var widths = new List<int>();
+        for (int w = from; w <= through; w += Step)
+            widths.Add(w);
+        var all = new HashSet<int>(widths);
+        return widths.Where(w => w % 2 == 0 || !all.Contains((w + 1) / 2)).ToList();
     }
 
     private ScreenFit(int pixelWidth, int pixelHeight)
