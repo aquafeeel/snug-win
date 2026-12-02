@@ -33,7 +33,7 @@ Display and touch enhancements for remote Windows PCs<br>A dedicated virtual scr
 | **2026‑11‑18** | 💎 **For UU Remote VIP members**: from December 1, 2026, UU Remote moves multi-display and virtual display features to VIP. SnugWin works with UU Remote VIP as well as free CrossDesk and AskLink. |
 | **2026‑11‑18** | 🤝 **Our position**: SnugWin is an independent community project with no commercial ties to UU Remote, CrossDesk, or AskLink. There is no need to subscribe to any remote app just for SnugWin; pull requests and forks for other remotes are welcome (see [Development](#-development)). |
 
-> Faithfully follows the product design, multi-screen & multi-remote adapter architecture, and interaction model of upstream macOS [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.11.0`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink**.
+> Faithfully follows the product design, multi-screen & multi-remote adapter architecture, and interaction model of upstream macOS [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.11.2`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink**.
 
 ---
 

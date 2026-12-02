@@ -33,7 +33,7 @@
 | **2026‑11‑18** | 💎 **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk 或连连控。 |
 | **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.11.0`）的产品体验、多屏多远控适配与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）** 打造。
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.11.2`）的产品体验、多屏多远控适配与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）** 打造。
 
 ---
 
@@ -314,7 +314,7 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 
 同样感谢以下项目与社区工作：
 
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供全部产品理念、核心状态机模型、多远控架构（含上游贡献者 Nexmoe 的 CrossDesk 初版适配、连连控适配设计及 李小双、11ze、rangerTao 等社区改进）、双屏叠片图标设计、机型库数据集及本页演示素材；
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供全部产品理念、核心状态机模型、多远控架构（含上游贡献者 Nexmoe 的 CrossDesk 初版适配与 iPhone Duo 内屏原生比例改进、连连控适配设计及 李小双、11ze、rangerTao 等社区改进）、双屏叠片图标设计、机型库数据集及本页演示素材；
 * [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按其公开日志与窗口/输入行为对接，不含其代码；
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs)（MIT License）：Windows IddCx 虚拟显示器驱动与命名管道服务；
 * **社区贡献者**：感谢 [@WilliamLambertCN](https://github.com/WilliamLambertCN)（PR #1：EDID 虚拟屏身份绑定、IPC 加固、固定竖屏像素与会话采样稳定性）、[@Jym2004](https://github.com/Jym2004)（PR #2：UIA 控制端读取与离屏唤醒、桌面端筛选、虚拟屏离线恢复与超级屏让路）、[@orion-wh](https://github.com/orion-wh)（PR #3：显示拓扑竞态与幽灵容器冲突修复、连续失败熔断器、modeset 节流与开机防闪烁）与 [@NineNightMeow](https://github.com/NineNightMeow)（PR #4：建屏期间物理显示器瞬时拓扑空窗容忍、发布前安全校验与显示变更后遗留屏清理）。
