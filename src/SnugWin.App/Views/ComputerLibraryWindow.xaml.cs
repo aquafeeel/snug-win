@@ -126,6 +126,8 @@ public partial class ComputerLibraryWindow : Window
         if (!_isOpen) return;
 
         UpdateBanner(st);
+        ScreenTitleText.Text = _controller.GetScreenConfig(_screenId)?.Name ?? "桌面屏";
+        SwitchToTouchBtn.IsEnabled = !busy;
         ContentHost.IsEnabled = !busy;
         ContentHost.Opacity = busy ? 0.55 : 1.0;
 
@@ -211,7 +213,7 @@ public partial class ComputerLibraryWindow : Window
                 Icon = _controller.Icons.GetIcon(w),
                 Title = string.IsNullOrEmpty(w.Title) ? w.AppName : w.Title,
                 Subtitle = subtitle,
-                ActionLabel = "移至此屏",
+                ActionLabel = "移到此屏幕",
                 ActionBrush = highlighted ? accentFg : secondaryFg,
                 RowBackground = highlighted ? accentBg : Brushes.Transparent,
                 Enabled = enabled
@@ -294,9 +296,11 @@ public partial class ComputerLibraryWindow : Window
             BannerTitle.Text = work.Kind switch
             {
                 DeskWorkKind.Opening => $"正在打开 {work.Label}…",
-                DeskWorkKind.Placing => $"正在把 {work.Label} 挪过来…",
+                DeskWorkKind.Placing => $"正在移动 {work.Label}…",
                 DeskWorkKind.PuttingBack => "正在还原…",
                 DeskWorkKind.Reshaping => "正在调整屏幕比例…",
+                DeskWorkKind.Switching => $"正在切换到{(work.SwitchingTo ?? ScreenBehavior.Touch).ModeTitle()}…",
+                DeskWorkKind.Dismissing => "正在退出此屏幕…",
                 _ => "请稍候…"
             };
             BannerDetail.Text = string.Empty;
@@ -426,6 +430,8 @@ public partial class ComputerLibraryWindow : Window
     private void OnSearchChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => SyncState();
     private void OnClearSearch(object sender, RoutedEventArgs e) => SearchBox.Text = string.Empty;
     private void OnDismissBanner(object sender, RoutedEventArgs e) => _controller.DismissNotice(_screenId);
+    private void OnSwitchToTouchMode(object sender, RoutedEventArgs e) =>
+        _controller.SetScreenBehavior(_screenId, ScreenBehavior.Touch);
 
     private void OnWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

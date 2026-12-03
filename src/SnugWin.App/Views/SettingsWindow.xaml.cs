@@ -59,6 +59,7 @@ public partial class SettingsWindow : Window
         LogBox.ScrollToEnd();
         ManyScreensHelpLink.SetContent(ReadyNotice.ManyScreens);
         ReadyHelpLink.SetContent(ReadyNotice.Why(_controller.RegisteredRemotes));
+        ZoomGroupNoteText.Text = $"字号调整仅支持{ZoomBook.AppKinds}；手机上默认放大";
         _controller.RefreshRemoteInstalls();
         Refresh();
         SelectTab(initialTab);
@@ -71,6 +72,10 @@ public partial class SettingsWindow : Window
         string DeviceSummary,
         string StatusLabel,
         bool Enabled,
+        bool IsTouchMode,
+        bool IsDesktopMode,
+        string BehaviorSummary,
+        HelpPopoverContent ModeHelpContent,
         string MainActionLabel,
         string OtherOrientationLabel,
         Visibility OtherOrientationVisibility,
@@ -218,6 +223,14 @@ public partial class SettingsWindow : Window
             ZoomMinusBtn.IsEnabled = cfg.ZoomSteps > AppConfig.MinZoomSteps;
             ZoomPlusBtn.IsEnabled = cfg.ZoomSteps < AppConfig.MaxZoomSteps;
 
+            PhoneZoomValueText.Text = cfg.ZoomSteps == 0 ? "0" : $"+{cfg.ZoomSteps}";
+            PhoneZoomMinusBtn.IsEnabled = cfg.ZoomSteps > AppConfig.MinZoomSteps;
+            PhoneZoomPlusBtn.IsEnabled = cfg.ZoomSteps < AppConfig.MaxZoomSteps;
+
+            TabletZoomValueText.Text = cfg.TabletZoomSteps == 0 ? "0" : $"+{cfg.TabletZoomSteps}";
+            TabletZoomMinusBtn.IsEnabled = cfg.TabletZoomSteps > AppConfig.MinZoomSteps;
+            TabletZoomPlusBtn.IsEnabled = cfg.TabletZoomSteps < AppConfig.MaxZoomSteps;
+
             ThemeLightBtn.IsChecked = cfg.Theme == AppThemeMode.Light;
             ThemeDarkBtn.IsChecked = cfg.Theme == AppThemeMode.Dark;
             ThemeAutoBtn.IsChecked = cfg.Theme == AppThemeMode.Auto;
@@ -317,10 +330,34 @@ public partial class SettingsWindow : Window
     }
 
     private void OnZoomMinus(object sender, RoutedEventArgs e) =>
-        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps - 1);
+        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps - 1, ZoomGroup.Phone);
 
     private void OnZoomPlus(object sender, RoutedEventArgs e) =>
-        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps + 1);
+        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps + 1, ZoomGroup.Phone);
+
+    private void OnPhoneZoomMinus(object sender, RoutedEventArgs e) =>
+        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps - 1, ZoomGroup.Phone);
+
+    private void OnPhoneZoomPlus(object sender, RoutedEventArgs e) =>
+        _controller.SetDefaultZoomSteps(_controller.Config.ZoomSteps + 1, ZoomGroup.Phone);
+
+    private void OnTabletZoomMinus(object sender, RoutedEventArgs e) =>
+        _controller.SetDefaultZoomSteps(_controller.Config.TabletZoomSteps - 1, ZoomGroup.Tablet);
+
+    private void OnTabletZoomPlus(object sender, RoutedEventArgs e) =>
+        _controller.SetDefaultZoomSteps(_controller.Config.TabletZoomSteps + 1, ZoomGroup.Tablet);
+
+    private void OnSetScreenTouchModeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Tag: string id })
+            _controller.SetScreenBehavior(id, ScreenBehavior.Touch);
+    }
+
+    private void OnSetScreenDesktopModeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Tag: string id })
+            _controller.SetScreenBehavior(id, ScreenBehavior.Desktop);
+    }
 
     private void OnThemeModeChanged(object sender, RoutedEventArgs e)
     {
@@ -360,6 +397,7 @@ public partial class SettingsWindow : Window
                 PhoneScreenPhase.Failed => "异常",
                 _ => s.Enabled ? "待命" : "已停用"
             };
+            var behavior = s.EffectiveBehavior;
             bool isMain = string.Equals(_controller.MainScreenId, s.Id, StringComparison.OrdinalIgnoreCase);
             var (otherLabel, otherVisibility) = FormatOtherOrientationAction(_controller.Config.OtherOrientation(s));
             rows.Add(new ScreenRowItem(
@@ -369,13 +407,17 @@ public partial class SettingsWindow : Window
                 DeviceSummary: summary,
                 StatusLabel: status,
                 Enabled: s.Enabled,
+                IsTouchMode: behavior == ScreenBehavior.Touch,
+                IsDesktopMode: behavior == ScreenBehavior.Desktop,
+                BehaviorSummary: behavior.Summary(),
+                ModeHelpContent: ReadyNotice.Modes,
                 MainActionLabel: isMain ? "取消常驻" : "设为常驻",
                 OtherOrientationLabel: otherLabel,
                 OtherOrientationVisibility: otherVisibility,
                 ResolutionVisibility: s.Resolution is not null ? Visibility.Visible : Visibility.Collapsed,
                 MainBadgeVisibility: isMain ? Visibility.Visible : Visibility.Collapsed,
                 ReadyBadgeVisibility: state.ScreenPhase == PhoneScreenPhase.Ready ? Visibility.Visible : Visibility.Collapsed,
-                PreviewVisibility: s.Device.Kind.IsTouch() ? Visibility.Visible : Visibility.Collapsed,
+                PreviewVisibility: behavior == ScreenBehavior.Touch ? Visibility.Visible : Visibility.Collapsed,
                 DeleteVisibility: screens.Count > 1 ? Visibility.Visible : Visibility.Collapsed));
         }
 
@@ -518,7 +560,7 @@ public partial class SettingsWindow : Window
 
         var label = new System.Windows.Controls.TextBlock
         {
-            Text = "新的屏幕名称（会显示在远控的显示器列表中）：",
+            Text = "屏幕名字（名字下次远程连接时生效）：",
             FontSize = 12,
             Margin = new Thickness(0, 0, 0, 8)
         };

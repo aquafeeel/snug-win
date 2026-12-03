@@ -14,7 +14,12 @@ namespace SnugWin.App.Views;
 
 public partial class PhoneHomeWindow : Window
 {
-    public enum SubPage { None, Search, PhoneModel, Resolution }
+    public enum SubPage { None, Search, ScreenSettings, Modes, Zoom, PhoneModel, Resolution }
+    private enum ScreenConfirm { None, CancelMain, Dismiss }
+
+    public sealed record ModeRowVm(string Aspect, string Text);
+    public sealed record ModeCardVm(string Title, string DefaultSubtitle, IReadOnlyList<ModeRowVm> Rows);
+    public sealed record ZoomReasonVm(string Symbol, string Title, string Detail, Visibility DividerVis);
 
     public sealed class RunningAppVm
     {
@@ -92,6 +97,8 @@ public partial class PhoneHomeWindow : Window
         public Visibility ClosingVis { get; }
         public Visibility PlacedControlsVis { get; }
         public Visibility ZoomControlsVis { get; }
+        public Visibility NonZoomableVis { get; }
+        public string NonZoomableHeadline => $"字号调整仅支持{ZoomBook.AppKinds}";
         public bool CanZoomOut { get; }
         public bool CanZoomIn { get; }
         public string ZoomText { get; }
@@ -123,6 +130,7 @@ public partial class PhoneHomeWindow : Window
             {
                 PlacedControlsVis = Visibility.Visible;
                 ZoomControlsVis = placed.Zoomable ? Visibility.Visible : Visibility.Collapsed;
+                NonZoomableVis = !placed.Zoomable ? Visibility.Visible : Visibility.Collapsed;
                 CanZoomOut = placed.Zoom > ZoomBook.MinSteps;
                 CanZoomIn = placed.Zoom < ZoomBook.MaxSteps;
                 ZoomText = placed.Zoom == 0 ? "默认字号" : $"字号 {(placed.Zoom > 0 ? "+" : "")}{placed.Zoom}";
@@ -131,6 +139,7 @@ public partial class PhoneHomeWindow : Window
             {
                 PlacedControlsVis = Visibility.Collapsed;
                 ZoomControlsVis = Visibility.Collapsed;
+                NonZoomableVis = Visibility.Collapsed;
                 ZoomText = string.Empty;
             }
         }
@@ -171,8 +180,8 @@ public partial class PhoneHomeWindow : Window
     private readonly Action _uiChangedHandler;
     private readonly Action<bool> _themeHandler;
     private SubPage _subPage = SubPage.None;
+    private ScreenConfirm _confirmScreenAction = ScreenConfirm.None;
     private bool _showAllTab;
-    private bool _confirmDismiss;
     private int? _confirmQuitPid;
     private WindowKey? _confirmCloseWindow;
     private int? _selectedLandscapePid;
@@ -224,7 +233,28 @@ public partial class PhoneHomeWindow : Window
             _controller.UiStateChanged -= _uiChangedHandler;
             _controller.ThemeChanged -= _themeHandler;
         };
+        TouchModeSummaryText.Text = ScreenBehavior.Touch.Summary();
+        DesktopModeSummaryText.Text = ScreenBehavior.Desktop.Summary();
+        ModesCardsList.ItemsSource = new[]
+        {
+            BuildModeCard(ScreenBehavior.Touch),
+            BuildModeCard(ScreenBehavior.Desktop)
+        };
+        ZoomReasonsList.ItemsSource = new[]
+        {
+            new ZoomReasonVm("⌨", ZoomBook.AppKinds, "Ctrl + + / Ctrl + - 仅改变字号，还原时按相同级数缩回", Visibility.Collapsed),
+            new ZoomReasonVm("🌐", "浏览器", "缩放按网站记住，会影响同一网站的其他窗口，且无法准确还原", Visibility.Visible),
+            new ZoomReasonVm("⊞", "其他 App", "Ctrl + + / Ctrl + - 在各 App 中作用不一，Snug 不代为发送", Visibility.Visible)
+        };
         UpdateTabStyles();
+    }
+
+    private static ModeCardVm BuildModeCard(ScreenBehavior behavior)
+    {
+        var rows = behavior.ComparisonFor()
+            .Select(r => new ModeRowVm(r.Aspect, behavior == ScreenBehavior.Touch ? r.Touch : r.Desktop))
+            .ToList();
+        return new ModeCardVm(behavior.Title(), $"{behavior.DefaultKinds()}默认", rows);
     }
 
     public void ConfigureTouchScreen(string screenId, DeviceKind kind)
@@ -244,6 +274,9 @@ public partial class PhoneHomeWindow : Window
         double trailing = _deviceKind == DeviceKind.Tablet ? 68 : 20;
         HomeTopRow.Margin = new Thickness(20, 12, trailing, 0);
         SearchTopRow.Margin = new Thickness(20, 12, trailing, 12);
+        ScreenSettingsTopRow.Margin = new Thickness(20, 12, trailing, 0);
+        ModesTopRow.Margin = new Thickness(20, 12, trailing, 0);
+        ZoomTopRow.Margin = new Thickness(20, 12, trailing, 0);
         ModelTopRow.Margin = new Thickness(20, 12, trailing, 0);
         ResolutionTopRow.Margin = new Thickness(20, 12, trailing, 0);
     }
@@ -311,6 +344,7 @@ public partial class PhoneHomeWindow : Window
     {
         if (_subPage == SubPage.None) return;
         _subPage = SubPage.None;
+        _confirmScreenAction = ScreenConfirm.None;
         SearchInputBox.Text = string.Empty;
         ModelSearchBox.Text = string.Empty;
         UpdatePageVisibility();
@@ -354,8 +388,6 @@ public partial class PhoneHomeWindow : Window
             BackBtn.Visibility = Visibility.Collapsed;
         }
 
-        DismissBannerDetail.Text = st.StaysOnDismiss ? "窗口还原，屏幕保留" : "窗口还原，下次远程时恢复";
-        DismissBanner.Visibility = _confirmDismiss ? Visibility.Visible : Visibility.Collapsed;
         UpdateNotice(st.Notice);
         UpdateBusyOverlay(st);
         UpdatePageVisibility();
@@ -363,6 +395,10 @@ public partial class PhoneHomeWindow : Window
         if (_subPage == SubPage.Search)
         {
             RefreshSearchPage();
+        }
+        else if (_subPage == SubPage.ScreenSettings)
+        {
+            RefreshScreenSettingsPage();
         }
         else if (_subPage == SubPage.PhoneModel)
         {
@@ -385,7 +421,7 @@ public partial class PhoneHomeWindow : Window
 
     private void ClearConfirmations()
     {
-        _confirmDismiss = false;
+        _confirmScreenAction = ScreenConfirm.None;
         _confirmQuitPid = null;
         _confirmCloseWindow = null;
     }
@@ -394,6 +430,9 @@ public partial class PhoneHomeWindow : Window
     {
         HomePageView.Visibility = _subPage == SubPage.None ? Visibility.Visible : Visibility.Collapsed;
         SearchPageView.Visibility = _subPage == SubPage.Search ? Visibility.Visible : Visibility.Collapsed;
+        ScreenSettingsPageView.Visibility = _subPage == SubPage.ScreenSettings ? Visibility.Visible : Visibility.Collapsed;
+        ModesPageView.Visibility = _subPage == SubPage.Modes ? Visibility.Visible : Visibility.Collapsed;
+        ZoomPageView.Visibility = _subPage == SubPage.Zoom ? Visibility.Visible : Visibility.Collapsed;
         ModelPageView.Visibility = _subPage == SubPage.PhoneModel ? Visibility.Visible : Visibility.Collapsed;
         ResolutionPageView.Visibility = _subPage == SubPage.Resolution ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -436,6 +475,15 @@ public partial class PhoneHomeWindow : Window
                 BusyStatus.Text = "正在调整屏幕";
                 break;
 
+            case DeskWorkKind.Switching:
+                BusyIcon.Source = null;
+                var targetMode = st.Work.SwitchingTo ?? ScreenBehavior.Desktop;
+                BusyTitle.Text = targetMode.ModeTitle();
+                BusySubtitle.Text = _controller.GetScreenConfig(_screenId)?.Name ?? string.Empty;
+                BusySubtitle.Visibility = string.IsNullOrEmpty(BusySubtitle.Text) ? Visibility.Collapsed : Visibility.Visible;
+                BusyStatus.Text = "正在切换";
+                break;
+
             case DeskWorkKind.Dismissing:
                 BusyIcon.Source = null;
                 BusyTitle.Text = _controller.GetScreenConfig(_screenId)?.Name ?? PhoneScreenSpec.Name;
@@ -450,7 +498,7 @@ public partial class PhoneHomeWindow : Window
     private void UpdateNotice(DeskNotice? notice)
     {
         _stalledQuit = null;
-        if (notice is null || _confirmDismiss)
+        if (notice is null)
         {
             NoticeBanner.Visibility = Visibility.Collapsed;
             return;
@@ -462,7 +510,7 @@ public partial class PhoneHomeWindow : Window
             DeskNotice.WindowGone g => ($"{g.App} 窗口已关闭", "请另选一个窗口"),
             DeskNotice.WindowUnresponsive u => ($"{u.App} 无响应", "可能正忙，请稍后再试（或以管理员身份运行）"),
             DeskNotice.RecordUnwritable => ("无法保存原位置", "为确保能放回原处，窗口未移动"),
-            DeskNotice.ScreenNotReady => ("手机屏未就绪", "屏幕正在调整，请稍后再试"),
+            DeskNotice.ScreenNotReady => ("此屏幕未就绪", "屏幕正在调整，请稍后再试"),
             DeskNotice.OpenFailed o => ($"无法打开 {o.App}", "请稍后再试"),
             DeskNotice.NoNewWindow n => ($"{n.App} 无法新建窗口", "可点 App 打开已有窗口"),
             DeskNotice.NoWindow n => ($"未找到 {n.App} 的窗口", "App 已打开，但没有可显示的窗口"),
@@ -872,8 +920,8 @@ public partial class PhoneHomeWindow : Window
 
     private void OnCancelResolutionPage(object sender, RoutedEventArgs e)
     {
-        _subPage = SubPage.PhoneModel;
-        RefreshModelPage();
+        _subPage = SubPage.ScreenSettings;
+        RefreshScreenSettingsPage();
         UpdatePageVisibility();
     }
 
@@ -929,6 +977,124 @@ public partial class PhoneHomeWindow : Window
         UpdatePageVisibility();
         _controller.SyncSubPageActivation(_screenId, focus: true);
         Dispatcher.BeginInvoke(new Action(() => SearchInputBox.Focus()));
+    }
+
+    private void OnOpenScreenSettingsPage(object sender, RoutedEventArgs e)
+    {
+        ClearConfirmations();
+        _subPage = SubPage.ScreenSettings;
+        RefreshScreenSettingsPage();
+        UpdatePageVisibility();
+        _controller.SyncSubPageActivation(_screenId, focus: true);
+    }
+
+    private void OnOpenModesPage(object sender, RoutedEventArgs e)
+    {
+        _confirmScreenAction = ScreenConfirm.None;
+        _subPage = SubPage.Modes;
+        UpdatePageVisibility();
+        _controller.SyncSubPageActivation(_screenId, focus: true);
+    }
+
+    private void OnOpenZoomPage(object sender, RoutedEventArgs e)
+    {
+        _confirmScreenAction = ScreenConfirm.None;
+        _subPage = SubPage.Zoom;
+        UpdatePageVisibility();
+        _controller.SyncSubPageActivation(_screenId, focus: true);
+    }
+
+    private void RefreshScreenSettingsPage()
+    {
+        string targetId = _screenId ?? _controller.PrimaryTouchScreenId;
+        var cfgScreen = _controller.GetScreenConfig(targetId);
+        if (cfgScreen is null)
+        {
+            CloseSubPage();
+            return;
+        }
+
+        var behavior = cfgScreen.EffectiveBehavior;
+        ScreenModeTouchCheck.Visibility = behavior == ScreenBehavior.Touch ? Visibility.Visible : Visibility.Collapsed;
+        ScreenModeDesktopCheck.Visibility = behavior == ScreenBehavior.Desktop ? Visibility.Visible : Visibility.Collapsed;
+
+        ScreenModelValue.Text = cfgScreen.Device.Model ?? "自定义";
+        if (cfgScreen.Resolution is { } res)
+        {
+            ScreenResolutionEntryRow.Visibility = Visibility.Visible;
+            int activeW = res.WidthFromStored(cfgScreen.BaseWidth);
+            ScreenResolutionValue.Text = cfgScreen.ResolutionLabel;
+            if (res.ClarityAt(activeW) is { } clarity)
+            {
+                ScreenResolutionClarity.Text = $"· {clarity.ShortText}";
+                ScreenResolutionClarity.Foreground = clarity.IsSharp
+                    ? ResolveThemeBrush("SuccessText", Color.FromRgb(0x16, 0xA3, 0x4A))
+                    : ResolveThemeBrush("PhoneSecondaryText", Color.FromRgb(0x6B, 0x72, 0x80));
+                ScreenResolutionClarity.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                ScreenResolutionClarity.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            ScreenResolutionEntryRow.Visibility = Visibility.Collapsed;
+        }
+
+        bool isMain = string.Equals(_controller.MainScreenId, cfgScreen.Id, StringComparison.OrdinalIgnoreCase);
+        CancelMainSection.Visibility = isMain && !_previewMode ? Visibility.Visible : Visibility.Collapsed;
+        CancelMainActionBtn.Visibility = _confirmScreenAction == ScreenConfirm.CancelMain ? Visibility.Collapsed : Visibility.Visible;
+        CancelMainConfirmRow.Visibility = _confirmScreenAction == ScreenConfirm.CancelMain ? Visibility.Visible : Visibility.Collapsed;
+
+        DismissScreenActionBtn.Visibility = _confirmScreenAction == ScreenConfirm.Dismiss ? Visibility.Collapsed : Visibility.Visible;
+        DismissScreenConfirmRow.Visibility = _confirmScreenAction == ScreenConfirm.Dismiss ? Visibility.Visible : Visibility.Collapsed;
+
+        var st = _controller.GetScreenState(targetId);
+        ScreenDismissNoteText.Text = st.StaysOnDismiss ? "窗口将还原，屏幕保留" : "窗口将还原，下次远程连接时恢复此屏幕";
+    }
+
+    private void OnChooseTouchMode(object sender, RoutedEventArgs e) => SwitchScreenModeFromSettings(ScreenBehavior.Touch);
+    private void OnChooseDesktopMode(object sender, RoutedEventArgs e) => SwitchScreenModeFromSettings(ScreenBehavior.Desktop);
+
+    private void SwitchScreenModeFromSettings(ScreenBehavior target)
+    {
+        string targetId = _screenId ?? _controller.PrimaryTouchScreenId;
+        var current = _controller.GetScreenConfig(targetId)?.EffectiveBehavior;
+        CloseSubPage();
+        _controller.SyncSubPageActivation(_screenId, focus: false);
+        if (current != target)
+            _controller.SetScreenBehavior(targetId, target);
+    }
+
+    private void OnAskCancelMain(object sender, RoutedEventArgs e)
+    {
+        _confirmScreenAction = ScreenConfirm.CancelMain;
+        RefreshScreenSettingsPage();
+    }
+
+    private void OnConfirmCancelMain(object sender, RoutedEventArgs e)
+    {
+        _confirmScreenAction = ScreenConfirm.None;
+        _controller.SetMainScreen(null);
+        RefreshScreenSettingsPage();
+    }
+
+    private void OnAskDismissScreenAction(object sender, RoutedEventArgs e)
+    {
+        if (_previewMode)
+        {
+            Close();
+            return;
+        }
+        _confirmScreenAction = ScreenConfirm.Dismiss;
+        RefreshScreenSettingsPage();
+    }
+
+    private void OnCancelScreenConfirm(object sender, RoutedEventArgs e)
+    {
+        _confirmScreenAction = ScreenConfirm.None;
+        RefreshScreenSettingsPage();
     }
 
     private void OnOpenModelsPage(object sender, RoutedEventArgs e)
@@ -990,22 +1156,10 @@ public partial class PhoneHomeWindow : Window
             _controller.ForceQuitApp(sq.Pid, sq.App, _screenId);
     }
 
-    private void OnAskDismissScreen(object sender, RoutedEventArgs e)
-    {
-        if (_previewMode)
-        {
-            Close();
-            return;
-        }
-        ClearConfirmations();
-        _confirmDismiss = true;
-        HomeScroll.ScrollToTop();
-        SyncState();
-    }
-
     private void OnConfirmDismissScreen(object sender, RoutedEventArgs e)
     {
         ClearConfirmations();
+        CloseSubPage();
         _controller.DismissScreen(_screenId);
     }
 

@@ -67,9 +67,11 @@ public partial class ComputerTabWindow : Window
     private static string FormatWorkTooltip(DeskWork work) => work.Kind switch
     {
         DeskWorkKind.Opening => $"正在打开 {work.Label}…",
-        DeskWorkKind.Placing => $"正在把 {work.Label} 挪过来…",
+        DeskWorkKind.Placing => $"正在移动 {work.Label}…",
         DeskWorkKind.PuttingBack => "正在还原…",
         DeskWorkKind.Reshaping => "正在调整屏幕比例…",
+        DeskWorkKind.Switching => $"正在切换到{(work.SwitchingTo ?? ScreenBehavior.Touch).ModeTitle()}…",
+        DeskWorkKind.Dismissing => "正在退出此屏幕…",
         _ => "请稍候…"
     };
 

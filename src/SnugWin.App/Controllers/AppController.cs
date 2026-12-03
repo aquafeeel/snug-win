@@ -145,7 +145,7 @@ public sealed class AppController : ILogSink
     public string GetDisplayLabel(uint displayId) =>
         _displayLabels.TryGetValue(displayId, out var label) && !string.IsNullOrWhiteSpace(label)
             ? label
-            : "其他屏幕";
+            : "其他位置";
 
     public event Action<string>? StateSummaryChanged;
     public event Action? UiStateChanged;
@@ -183,7 +183,7 @@ public sealed class AppController : ILogSink
             _windows,
             _apps,
             _paths,
-            defaultZoom: _config.ZoomSteps);
+            _config.EffectiveZoomSteps);
         _screenshots = new Screenshots(new ScreenshotService());
         _screenshots.Changed += OnScreenshotChanged;
 
@@ -435,8 +435,7 @@ public sealed class AppController : ILogSink
     private bool ShouldRefreshRunningApps(DateTimeOffset now, bool watching) =>
         watching && (now - _lastCatalogRefresh).TotalSeconds >= 1.5 && (
             _desks.Wishes.Any(w =>
-                w.IsTouch
-                && _desks.StateOf(w.Id) is { ScreenPhase: PhoneScreenPhase.Ready } dst
+                _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready } dst
                 && (dst.ListVisible || dst.Placed is null)
                 && dst.Work is null)
             || _computerLibraries.Values.Any(lib => lib.IsLibraryOpen));
@@ -455,7 +454,7 @@ public sealed class AppController : ILogSink
             }
         }
         bool needSpots = _computerLibraries.Values.Any(lib => lib.IsLibraryOpen)
-                         || _desks.Wishes.Any(w => !w.IsTouch && _desks.StateOf(w.Id)?.ScreenPhase == PhoneScreenPhase.Ready);
+                         || _desks.Wishes.Any(w => _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Desktop, ScreenPhase: PhoneScreenPhase.Ready });
 
         var (fresh, spots, labels) = await Task.Run(() =>
         {
@@ -471,7 +470,7 @@ public sealed class AppController : ILogSink
             foreach (var dd in deskDisplays)
             {
                 displayList.Add((dd.Id, dd.Bounds));
-                labelMap[dd.Id] = dd.Name;
+                labelMap[dd.Id] = $"位于「{dd.Name}」";
             }
             foreach (var mon in monitors)
             {
@@ -479,7 +478,7 @@ public sealed class AppController : ILogSink
                     continue;
                 uint id = ++syntheticId;
                 displayList.Add((id, mon.Bounds));
-                labelMap[id] = mon.IsPrimary ? "主显示器" : (string.IsNullOrWhiteSpace(mon.FriendlyName) ? "其他屏幕" : mon.FriendlyName);
+                labelMap[id] = mon.IsPrimary ? "位于内建屏幕" : (string.IsNullOrWhiteSpace(mon.FriendlyName) ? "其他位置" : $"位于「{mon.FriendlyName}」");
             }
 
             var visibleFrames = WindowService.GetOnScreenWindowZOrder()
@@ -638,8 +637,7 @@ public sealed class AppController : ILogSink
     {
         bool allowGestures = _config.Gestures;
         bool anyWindowPlaced = _desks.Wishes.Any(w =>
-            w.IsTouch
-            && _desks.StateOf(w.Id) is { ScreenPhase: PhoneScreenPhase.Ready, ListVisible: false });
+            _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready, ListVisible: false });
 
         _touchHook.RequireInjectedFlag = _config.GesturesInjectedOnly && !ManualOverride;
         _touchHook.Options = new TouchOptions(
@@ -659,11 +657,10 @@ public sealed class AppController : ILogSink
         var sigParts = new List<string>();
         foreach (var wish in _desks.Wishes)
         {
-            if (!wish.IsTouch) continue;
             if (croppingScreenId is not null && string.Equals(wish.Id, croppingScreenId, StringComparison.OrdinalIgnoreCase))
                 continue;
             var st = _desks.StateOf(wish.Id);
-            if (st is not { ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } id }) continue;
+            if (st is not { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } id }) continue;
             if (_displays.BoundsOf(id) is not { } bounds) continue;
             var closeBtn = st.ListVisible ? null : st.CloseButton;
             regions.Add(TouchRegion.ForPhoneScreen(bounds, closeBtn));
@@ -685,9 +682,8 @@ public sealed class AppController : ILogSink
         if (!_config.CopyAfterSelection) return;
         foreach (var wish in _desks.Wishes)
         {
-            if (!wish.IsTouch) continue;
             var st = _desks.StateOf(wish.Id);
-            if (st is not { ScreenPhase: PhoneScreenPhase.Ready, ListVisible: false, DisplayId: { } id })
+            if (st is not { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready, ListVisible: false, DisplayId: { } id })
                 continue;
             if (_displays.BoundsOf(id) is not { } bounds || !bounds.Contains(selectionEnd))
                 continue;
@@ -732,9 +728,8 @@ public sealed class AppController : ILogSink
 
         foreach (var wish in _desks.Wishes)
         {
-            if (!wish.IsTouch) continue;
             var st = _desks.StateOf(wish.Id);
-            if (st is not { ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } id } || _displays.BoundsOf(id) is not { } bounds)
+            if (st is not { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } id } || _displays.BoundsOf(id) is not { } bounds)
                 continue;
 
             activeTouchIds.Add(wish.Id);
@@ -742,7 +737,7 @@ public sealed class AppController : ILogSink
                                 || !_lastSyncedScreenStates.TryGetValue(wish.Id, out var prevSt) || !Equals(st, prevSt)
                                 || !_lastSyncedScreenBounds.TryGetValue(wish.Id, out var prevB) || !Equals(bounds, prevB);
 
-            bool showList = st.ListVisible || st.Placed is null;
+            bool showList = st.ListVisible || st.Placed is null || st.Work?.Kind == DeskWorkKind.Switching;
             if (showList) anyListShowing = true;
             if (!stateChanged) continue;
 
@@ -832,10 +827,9 @@ public sealed class AppController : ILogSink
         {
             foreach (var wish in _desks.Wishes)
             {
-                if (wish.IsTouch) continue;
                 var st = _desks.StateOf(wish.Id);
-                if (st is not { ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } displayId }) continue;
-                var area = _displays.WindowAreaOf(displayId) ?? _displays.BoundsOf(displayId);
+                if (st is not { Behavior: ScreenBehavior.Desktop, ScreenPhase: PhoneScreenPhase.Ready, DisplayId: { } displayId }) continue;
+                var area = _displays.WindowAreaOf(displayId, withHomeBar: false) ?? _displays.BoundsOf(displayId);
                 if (area is not { Width: > 0, Height: > 0 } workArea) continue;
 
                 activeComputerIds.Add(wish.Id);
@@ -906,7 +900,7 @@ public sealed class AppController : ILogSink
 
         var st = GetScreenState(screenId);
         if (st.DisplayId is not { } displayId) return;
-        var area = _displays.WindowAreaOf(displayId) ?? _displays.BoundsOf(displayId);
+        var area = _displays.WindowAreaOf(displayId, withHomeBar: false) ?? _displays.BoundsOf(displayId);
         if (area is not { Width: > 0, Height: > 0 } workArea) return;
 
         double dpiScale = ComputeDisplayScale(displayId, workArea);
@@ -1178,11 +1172,24 @@ public sealed class AppController : ILogSink
         return null;
     }
 
-    public void SetDefaultZoomSteps(int steps)
+    public void SetDefaultZoomSteps(int steps) => SetDefaultZoomSteps(steps, ZoomGroup.Phone);
+
+    public void SetDefaultZoomSteps(int steps, ZoomGroup group)
     {
-        _config = _config with { ZoomSteps = steps.Clamp(AppConfig.MinZoomSteps, AppConfig.MaxZoomSteps) };
+        _config = _config.WithZoomSteps(steps, group);
         _configStore.Save(_config);
-        _desks.SetDefaultZoom(_config.ZoomSteps);
+        _desks.SetDefaultZoom(_config.ZoomStepsFor(group), group);
+        UiStateChanged?.Invoke();
+    }
+
+    public void SetScreenBehavior(string screenId, ScreenBehavior behavior)
+    {
+        var current = GetScreenConfig(screenId);
+        if (current is null || current.EffectiveBehavior == behavior) return;
+        _config = _config.WithScreenUpdated(screenId, s => s.WithBehavior(behavior));
+        _configStore.Save(_config);
+        Log.Info($"虚拟屏「{current.Name}」模式 → {behavior.Title()}");
+        OnTick();
         UiStateChanged?.Invoke();
     }
 
@@ -1281,7 +1288,7 @@ public sealed class AppController : ILogSink
         {
             var target = _config.EffectiveScreens().FirstOrDefault(s => string.Equals(s.Id, screenId, StringComparison.OrdinalIgnoreCase))
                          ?? _config.PrimaryTouchScreen();
-            if (target is not null && target.Device.Kind.IsTouch())
+            if (target is not null && target.EffectiveBehavior == ScreenBehavior.Touch)
             {
                 var wa = System.Windows.SystemParameters.WorkArea;
                 _previewHomeWindow.ApplyPreviewLayout(
@@ -1558,7 +1565,7 @@ public sealed class AppController : ILogSink
         string targetId = screenId ?? PrimaryTouchScreenId;
         var targetScreen = _config.EffectiveScreens().FirstOrDefault(s => string.Equals(s.Id, targetId, StringComparison.OrdinalIgnoreCase))
                            ?? _config.PrimaryTouchScreen();
-        if (targetScreen is null) return;
+        if (targetScreen is null || targetScreen.EffectiveBehavior != ScreenBehavior.Touch) return;
 
         if (_desks.StateOf(targetScreen.Id)?.ScreenPhase == PhoneScreenPhase.Ready)
         {

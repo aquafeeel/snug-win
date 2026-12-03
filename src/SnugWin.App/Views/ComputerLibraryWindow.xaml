@@ -126,11 +126,32 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
+            <!-- Top Header: Screen Name + Mode Badge + Switch to Touch Mode -->
+            <Grid Grid.Row="0" Margin="2,0,2,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock x:Name="ScreenTitleText" Text="桌面屏" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource BadgePillBg}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="桌面模式" FontSize="10" Foreground="{DynamicResource TextSecondary}"/>
+                    </Border>
+                </StackPanel>
+                <Button x:Name="SwitchToTouchBtn" Grid.Column="1" Content="切换到触摸模式"
+                        Style="{StaticResource LibSmallBtn}" Padding="8,3" FontSize="11"
+                        Foreground="{DynamicResource AccentSoftText}"
+                        Click="OnSwitchToTouchMode"/>
+            </Grid>
+
             <!-- Search Box -->
-            <Border Grid.Row="0" Background="{DynamicResource BgControl}"
+            <Border Grid.Row="1" Background="{DynamicResource BgControl}"
                     BorderBrush="{DynamicResource BorderControl}"
                     BorderThickness="1" CornerRadius="8" Padding="8,4" Margin="0,0,0,8">
                 <Grid>
@@ -158,7 +179,7 @@
             </Border>
 
             <!-- Segmented Switcher -->
-            <Border x:Name="SegmentBar" Grid.Row="1" Background="{DynamicResource BgControl}"
+            <Border x:Name="SegmentBar" Grid.Row="2" Background="{DynamicResource BgControl}"
                     CornerRadius="8" Padding="2" Margin="0,0,0,8">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -173,7 +194,7 @@
             </Border>
 
             <!-- Status / Notice Banner -->
-            <Border x:Name="BannerCard" Grid.Row="2" Background="{DynamicResource BgWell}"
+            <Border x:Name="BannerCard" Grid.Row="3" Background="{DynamicResource BgWell}"
                     BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
                     CornerRadius="8" Padding="10,7" Margin="0,0,0,8" Visibility="Collapsed">
                 <Grid>
@@ -194,13 +215,13 @@
             </Border>
 
             <!-- Main Content -->
-            <ScrollViewer x:Name="ContentScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="ContentScroll" Grid.Row="4" VerticalScrollBarVisibility="Auto">
                 <Grid x:Name="ContentHost">
                     <!-- Grouped list (Running or Search) -->
                     <StackPanel x:Name="GroupedPanel">
                         <!-- Here Group -->
                         <StackPanel x:Name="HereSection" Visibility="Collapsed" Margin="0,0,0,8">
-                            <TextBlock Text="这块屏" FontSize="11.5" FontWeight="SemiBold"
+                            <TextBlock Text="此屏幕" FontSize="11.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" Margin="6,0,0,4"/>
                             <ItemsControl x:Name="HereList" ItemTemplate="{StaticResource LibraryRowTemplate}"/>
                         </StackPanel>
@@ -214,7 +235,7 @@
 
                         <!-- Windowless Group -->
                         <StackPanel x:Name="WindowlessSection" Visibility="Collapsed" Margin="0,0,0,8">
-                            <TextBlock Text="没有窗口" FontSize="11.5" FontWeight="SemiBold"
+                            <TextBlock Text="无窗口" FontSize="11.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" Margin="6,0,0,4"/>
                             <ItemsControl x:Name="WindowlessList" ItemTemplate="{StaticResource LibraryRowTemplate}"/>
                         </StackPanel>
@@ -259,6 +280,12 @@
                     </ItemsControl>
                 </Grid>
             </ScrollViewer>
+            <!-- Bottom Desktop Zoom Hint -->
+            <Border Grid.Row="5" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,1,0,0"
+                    Margin="0,8,0,0" Padding="2,7,2,0">
+                <TextBlock Text="桌面模式不调整字号，可在 App 中按 Ctrl + + / Ctrl + - 缩放"
+                           FontSize="11" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+            </Border>
         </Grid>
     </Border>
 </Window>

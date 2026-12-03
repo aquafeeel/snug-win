@@ -1,9 +1,10 @@
 <UserControl x:Class="SnugWin.App.Views.HelpLinkControl"
+             x:Name="RootHelpLink"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid VerticalAlignment="Center">
         <Button x:Name="LinkBtn"
-                Content="为什么？"
+                Content="{Binding LinkLabel, ElementName=RootHelpLink}"
                 Cursor="Hand"
                 Focusable="False"
                 Foreground="{DynamicResource AccentSoftText}"

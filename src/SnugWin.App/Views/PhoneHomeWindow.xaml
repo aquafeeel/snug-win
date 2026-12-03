@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:SnugWin.App.Views"
-        Title="Snug 手机屏 - App 资源库"
+        Title="Snug 虚拟屏 - App 资源库"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -67,16 +67,16 @@
                         <!-- Actions: Normal / AskingQuit / Quitting -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Visibility="{Binding NormalActionsVis}">
-                                <Button Style="{StaticResource FlatBtn}" Padding="0" Width="48" Height="48" Margin="0,0,8,0"
+                                <Button Style="{StaticResource FlatBtn}" Padding="0" Height="40" Margin="0,0,8,0"
                                         Click="OnNewWindow" Tag="{Binding App}" ToolTip="新建窗口">
-                                    <Border Width="48" Height="48" CornerRadius="24" Background="{DynamicResource PhoneBg}">
-                                        <TextBlock Text="+" FontSize="24" Foreground="{DynamicResource PhoneTintBlue}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="14,0">
+                                        <TextBlock Text="新窗口" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
                                     </Border>
                                 </Button>
-                                <Button Style="{StaticResource FlatBtn}" Padding="0" Width="48" Height="48"
+                                <Button Style="{StaticResource FlatBtn}" Padding="0" Height="40"
                                         Click="OnAskQuitApp" Tag="{Binding}" ToolTip="退出 App">
-                                    <Border Width="48" Height="48" CornerRadius="24" Background="{DynamicResource PhoneBg}">
-                                        <TextBlock Text="×" FontSize="22" Foreground="{DynamicResource PhoneSecondaryText}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="14,0">
+                                        <TextBlock Text="退出" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
                                     </Border>
                                 </Button>
                             </StackPanel>
@@ -127,7 +127,7 @@
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="14,0,8,0"/>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding TagsVis}">
                                                     <Border Visibility="{Binding OnPhoneTagVis}" Background="{DynamicResource PhoneTagOnBg}" CornerRadius="10" Padding="8,2" Margin="0,0,6,0">
-                                                        <TextBlock Text="在这块屏上" FontSize="13" Foreground="{DynamicResource PhoneTintBlue}"/>
+                                                        <TextBlock Text="正在显示" FontSize="13" Foreground="{DynamicResource PhoneTintBlue}"/>
                                                     </Border>
                                                     <Border Visibility="{Binding MinimizedVis}" Background="{DynamicResource PhoneTagMutedBg}" CornerRadius="10" Padding="8,2">
                                                         <TextBlock Text="已最小化" FontSize="13" Foreground="{DynamicResource PhoneSecondaryText}"/>
@@ -164,10 +164,9 @@
                                         </StackPanel>
                                     </Grid>
 
-                                    <!-- Placed window controls: Zoom - / label / + and Put Back -->
+                                    <!-- Placed window controls: Zoom - / label / + or non-zoomable hint, and Put Back -->
                                     <Grid Visibility="{Binding PlacedControlsVis}" Margin="76,0,12,12">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
@@ -185,7 +184,19 @@
                                                 </Border>
                                             </Button>
                                         </StackPanel>
-                                        <Button Grid.Column="2" Style="{StaticResource FlatBtn}" Click="OnPutBack">
+                                        <Button Grid.Column="0" Style="{StaticResource FlatBtn}"
+                                                Visibility="{Binding NonZoomableVis}"
+                                                HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                                                MinHeight="44" Margin="0,0,10,0"
+                                                Click="OnOpenZoomPage">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding NonZoomableHeadline}" FontSize="13.5" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap"/>
+                                                <TextBlock FontSize="13.5" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0">
+                                                    <Run Text="可在 App 中按 Ctrl + + / Ctrl + - 缩放 "/><Run Text="为什么？" Foreground="{DynamicResource PhoneTintBlue}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" Style="{StaticResource FlatBtn}" Click="OnPutBack" VerticalAlignment="Center">
                                             <Border Height="48" CornerRadius="24" Background="{DynamicResource PhoneBg}" Padding="18,0">
                                                 <TextBlock Text="↩ 还原" FontSize="16" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
                                             </Border>
@@ -217,19 +228,16 @@
                 </Grid.ColumnDefinitions>
 
                 <Button x:Name="BackBtn" Grid.Column="0" Style="{StaticResource FlatBtn}" Visibility="Collapsed" Click="OnBackToPlaced">
-                    <Border Height="48" CornerRadius="24" Background="{DynamicResource PhoneBackPillBg}" Padding="14,0,18,0">
-                        <TextBlock x:Name="BackBtnLabel" Text="‹ 返回" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                    <Border Height="48" CornerRadius="24" Background="{DynamicResource PhoneBackPillBg}" Padding="16,0">
+                        <TextBlock x:Name="BackBtnLabel" Text="‹ App" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
                     </Border>
                 </Button>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource FlatBtn}" Width="52" Height="52" Click="OnAskDismissScreen" ToolTip="退出手机屏">
-                        <TextBlock Text="⏏" FontSize="22" Foreground="{DynamicResource PhoneTintBlue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Button>
-                    <Button Style="{StaticResource FlatBtn}" Width="44" Height="52" Click="OnOpenModelsPage" ToolTip="手机型号">
-                        <TextBlock Text="📱" FontSize="20" Foreground="{DynamicResource PhoneTintBlue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Button>
-                </StackPanel>
+                <Button x:Name="ScreenSettingsBtn" Grid.Column="2" Style="{StaticResource FlatBtn}" Click="OnOpenScreenSettingsPage">
+                    <Border Height="48" CornerRadius="24" Background="{DynamicResource PhoneBackPillBg}" Padding="16,0">
+                        <TextBlock Text="屏幕设置" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                    </Border>
+                </Button>
             </Grid>
 
             <!-- Scrollable Content -->
@@ -247,26 +255,6 @@
                             </StackPanel>
                         </Border>
                     </Button>
-
-                    <!-- Dismiss Confirmation Banner -->
-                    <Border x:Name="DismissBanner" Visibility="Collapsed" Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="16" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="退出手机屏？" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PhoneAlertRed}"/>
-                            <TextBlock x:Name="DismissBannerDetail" Text="窗口还原，下次远程时恢复" FontSize="16" Foreground="{DynamicResource PhoneSecondaryText}" Margin="0,4,0,12"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource FlatBtn}" Margin="0,0,12,0" Click="OnCancelConfirm">
-                                    <Border Height="42" CornerRadius="21" Background="{DynamicResource PhoneBg}" Padding="20,0">
-                                        <TextBlock Text="取消" FontSize="17" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
-                                    </Border>
-                                </Button>
-                                <Button Style="{StaticResource FlatBtn}" Click="OnConfirmDismissScreen">
-                                    <Border Height="42" CornerRadius="21" Background="#FF3B30" Padding="20,0">
-                                        <TextBlock Text="退出" FontSize="17" FontWeight="Medium" Foreground="White" VerticalAlignment="Center"/>
-                                    </Border>
-                                </Button>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
 
                     <!-- Notice Banner -->
                     <Border x:Name="NoticeBanner" Visibility="Collapsed" Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="16" Margin="0,0,0,12">
@@ -526,6 +514,259 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- INLINE SCREEN SETTINGS PAGE (mode / display / cancel main / dismiss) -->
+        <Grid x:Name="ScreenSettingsPageView" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="ScreenSettingsTopRow" Grid.Row="0" Height="56" Margin="20,12,20,0">
+                <TextBlock Text="屏幕设置" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" Click="OnCloseSubPage">
+                    <TextBlock Text="完成" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="8,10"/>
+                </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly">
+                <StackPanel Margin="20,8,20,28" MaxWidth="560">
+                    <!-- Mode section -->
+                    <TextBlock Text="模式" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,8"/>
+                    <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12">
+                        <StackPanel>
+                            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnChooseTouchMode">
+                                <Grid Margin="18,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="触摸" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}"/>
+                                        <TextBlock x:Name="TouchModeSummaryText" Text="单窗口铺满 · 触控手势 · 字号调节" FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="ScreenModeTouchCheck" Grid.Column="1" Text="✓" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="18,0,0,0"/>
+                            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnChooseDesktopMode">
+                                <Grid Margin="18,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="桌面" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}"/>
+                                        <TextBlock x:Name="DesktopModeSummaryText" Text="多窗口排布 · 如同外接显示器" FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="ScreenModeDesktopCheck" Grid.Column="1" Text="✓" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Left" Margin="4,8,0,20" Click="OnOpenModesPage">
+                        <TextBlock Text="两种模式有什么不同？" FontSize="14.5" Foreground="{DynamicResource PhoneTintBlue}" Padding="0,4"/>
+                    </Button>
+
+                    <!-- Display section -->
+                    <TextBlock Text="显示" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,8"/>
+                    <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Margin="0,0,0,22">
+                        <StackPanel>
+                            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnOpenModelsPage">
+                                <Grid Margin="18,15">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="型号" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ScreenModelValue" Grid.Column="1" Text="iPhone" FontSize="16" Foreground="{DynamicResource PhoneSecondaryText}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,8,0"/>
+                                    <TextBlock Grid.Column="2" Text="›" FontSize="22" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="ScreenResolutionEntryRow">
+                                <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="18,0,0,0"/>
+                                <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnOpenResolutionPage">
+                                    <Grid Margin="18,15">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="分辨率" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0">
+                                            <TextBlock x:Name="ScreenResolutionValue" Text="默认" FontSize="16" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="ScreenResolutionClarity" Text="" FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="›" FontSize="22" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Cancel Main Screen (visible only if currently main) -->
+                    <StackPanel x:Name="CancelMainSection" Visibility="Collapsed" Margin="0,0,0,20">
+                        <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="18,13">
+                            <Grid>
+                                <Button x:Name="CancelMainActionBtn" Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Left" Click="OnAskCancelMain">
+                                    <TextBlock Text="取消主屏" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                                </Button>
+                                <Grid x:Name="CancelMainConfirmRow" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="取消主屏？" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Style="{StaticResource FlatBtn}" Margin="0,0,8,0" Click="OnCancelScreenConfirm">
+                                            <Border Height="36" CornerRadius="18" Background="{DynamicResource PhoneBg}" Padding="14,0">
+                                                <TextBlock Text="取消" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Button>
+                                        <Button Style="{StaticResource FlatBtn}" Click="OnConfirmCancelMain">
+                                            <Border Height="36" CornerRadius="18" Background="{DynamicResource PhoneTagOnBg}" Padding="14,0">
+                                                <TextBlock Text="确定" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="主屏幕将改回本机，远程结束后移除此屏幕" FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,8,4,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <!-- Dismiss Screen -->
+                    <StackPanel>
+                        <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="18,13">
+                            <Grid>
+                                <Button x:Name="DismissScreenActionBtn" Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Left" Click="OnAskDismissScreenAction">
+                                    <TextBlock Text="退出此屏幕" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneAlertRed}" VerticalAlignment="Center"/>
+                                </Button>
+                                <Grid x:Name="DismissScreenConfirmRow" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="退出此屏幕？" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneAlertRed}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Style="{StaticResource FlatBtn}" Margin="0,0,8,0" Click="OnCancelScreenConfirm">
+                                            <Border Height="36" CornerRadius="18" Background="{DynamicResource PhoneBg}" Padding="14,0">
+                                                <TextBlock Text="取消" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Button>
+                                        <Button Style="{StaticResource FlatBtn}" Click="OnConfirmDismissScreen">
+                                            <Border Height="36" CornerRadius="18" Background="#FF3B30" Padding="14,0">
+                                                <TextBlock Text="退出" FontSize="15" FontWeight="Medium" Foreground="White" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="ScreenDismissNoteText" Text="窗口将还原，下次远程连接时恢复此屏幕" FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,8,4,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- INLINE MODES COMPARISON PAGE -->
+        <Grid x:Name="ModesPageView" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="ModesTopRow" Grid.Row="0" Height="56" Margin="20,12,20,0">
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Left" Click="OnOpenScreenSettingsPage">
+                    <TextBlock Text="‹ 屏幕设置" FontSize="18" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="4,10"/>
+                </Button>
+                <TextBlock Text="两种模式" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly">
+                <StackPanel Margin="20,8,20,28" MaxWidth="560">
+                    <ItemsControl x:Name="ModesCardsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Margin="0,0,0,18">
+                                    <StackPanel>
+                                        <StackPanel Margin="18,16">
+                                            <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}"/>
+                                            <TextBlock Text="{Binding DefaultSubtitle}" FontSize="14.5" Foreground="{DynamicResource PhoneSecondaryText}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding Rows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel>
+                                                        <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="18,0,0,0"/>
+                                                        <Grid Margin="18,13">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="52"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{Binding Aspect}" FontSize="15" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Top"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="16" Foreground="{DynamicResource PhoneTextPrimary}" TextWrapping="Wrap"/>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="可随时切换，即时生效，无需重新连接；切换前，屏幕上的窗口先还原"
+                               FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="4,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- INLINE ZOOM EXPLANATION PAGE -->
+        <Grid x:Name="ZoomPageView" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="ZoomTopRow" Grid.Row="0" Height="56" Margin="20,12,20,0">
+                <TextBlock Text="调整字号" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" Click="OnCloseSubPage">
+                    <TextBlock Text="完成" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="8,10"/>
+                </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly">
+                <StackPanel Margin="20,8,20,28" MaxWidth="560">
+                    <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Margin="0,0,0,12">
+                        <ItemsControl x:Name="ZoomReasonsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="60,0,0,0" Visibility="{Binding DividerVis}"/>
+                                        <Grid Margin="18,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Symbol}" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}"/>
+                                                <TextBlock Text="{Binding Detail}" FontSize="15" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="浏览器与其他 App 可按 Ctrl + + / Ctrl + - 自行缩放；默认级数可在设置的「手势与触控」中调整"
+                               FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="4,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
         <!-- INLINE PHONE MODEL PAGE -->
         <Grid x:Name="ModelPageView" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
             <Grid.RowDefinitions>
@@ -534,7 +775,10 @@
             </Grid.RowDefinitions>
 
             <Grid x:Name="ModelTopRow" Grid.Row="0" Height="56" Margin="20,12,20,0">
-                <TextBlock Text="手机型号" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Left" Click="OnOpenScreenSettingsPage">
+                    <TextBlock Text="‹ 屏幕设置" FontSize="18" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="4,10"/>
+                </Button>
+                <TextBlock Text="型号" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" Click="OnCloseSubPage">
                     <TextBlock Text="完成" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="8,10"/>
                 </Button>
@@ -740,7 +984,7 @@
             </Grid>
         </Grid>
 
-        <!-- FULL-SCREEN BUSY VIEW (opening / placing / reshaping / dismissing) -->
+        <!-- FULL-SCREEN BUSY VIEW (opening / placing / reshaping / switching / dismissing) -->
         <Grid x:Name="BusyOverlay" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32">
                 <Border CornerRadius="20" Background="{DynamicResource PhoneCardBg}" Width="96" Height="96" Padding="14" HorizontalAlignment="Center">
