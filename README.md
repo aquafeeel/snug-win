@@ -8,18 +8,18 @@
 
 **Make Your Remote Windows Native on Any Device**
 
-远程 Windows 的显示与触控增强<br>每台设备专属屏幕（最多 4 块） · 原生触屏手势 · App 资源库 · 应用内自动更新
+远程 Windows 的显示与操作增强<br>每台设备专属屏幕 · 触摸与桌面两种模式 · App 资源库 · 应用内自动更新
 
 <p>已支持的远控<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU远程</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a>&emsp;&emsp;<a href="https://www.asklink.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="40" align="absmiddle" alt=""> <b>连连控</b></a></p>
 
 [![最新版本](https://img.shields.io/github/v/release/nicocart/snug-win?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=blue)](https://github.com/nicocart/snug-win/releases/latest) [![CI](https://github.com/nicocart/snug-win/actions/workflows/ci.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/ci.yml) [![Release](https://github.com/nicocart/snug-win/actions/workflows/release.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/release.yml) ![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6) ![.NET 10 LTS](https://img.shields.io/badge/.NET-10%20LTS-512BD4) [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-green)](LICENSE)
 
-[下载](#-下载) · [快速上手](#-快速上手) · [原生体验](#-每台设备原生体验) · [多设备](#-一台-windows所有设备) · [App 资源库](#-app-资源库) · [截图](#-截图与裁剪) · [对比](#-与其他方案的对比) · [安装与更新](#-安装与更新) · [使用](#-使用方式) · [限制](#-已知限制) · [开发](#-开发)
+[下载](#-下载) · [快速上手](#-快速上手) · [专属屏幕](#-每台设备专属屏幕) · [两种模式](#-两种模式) · [触摸模式](#-触摸模式) · [桌面模式](#-桌面模式去黑边字更大) · [对比](#-与其他方案的对比) · [限制](#-已知限制) · [安装与开发](#-安装与更新)
 
 <br>
 
 <img src="https://dl.zephyrxiang.com/snug/media/hero-architecture.e4ceb0af.png" width="92%" alt="原理图：SnugWin 为手机、平板、电脑分别建立专属虚拟屏幕，经远控软件推送至各设备并铺满画面">
-<p><sub>▶ <a href="https://dl.zephyrxiang.com/snug/media/phone-demo.a97e46d1.mp4">观看高清演示视频</a>（本页示意效果图与动图取自上游 <a href="https://github.com/zephyr4123/snug">Snug</a>，SnugWin 在 Windows 上 1:1 复刻交互体验）</sub></p>
+<p><sub>▶ <a href="https://dl.zephyrxiang.com/snug/media/phone-demo.a97e46d1.mp4">观看高清演示视频</a>（本页部分示意效果图取自上游 <a href="https://github.com/zephyr4123/snug">Snug</a>，SnugWin 在 Windows 10/11 上 1:1 复刻交互体验）</sub></p>
 
 </div>
 
@@ -27,13 +27,14 @@
 
 | 日期 | 公告 |
 | :--- | :--- |
-| **2026‑11‑30** | 🆕 **新增连连控**：已支持 [连连控](https://www.asklink.com)（AskLink），屏幕、分辨率调节与 App 资源库同 UU远程；连连控移动端单指滑用于本地平移画面，滚动改为按住约半秒再拖，参见[原生手势](#原生手势与悬浮操作条)；首次使用参见[快速上手](#-快速上手)。 |
-| **2026‑11‑26** | ℹ️ **关于向日葵**：上游社区另已有向日葵官方适配的 [Snug · 向日葵版](https://github.com/skyvense/snug-sunlogin)（独立维护、含 Windows 端）；向日葵用户请至该仓库获取支持。 |
+| **2026‑12‑02** | ✨ **触摸 · 桌面两种模式**：每块虚拟屏幕可独立切换「触摸」或「桌面」模式，与设备类别无关；字号放大拆为手机（默认 +2 级）与平板（默认不放大）两档；触摸屏新增「屏幕设置」「两种模式」「调整字号」页面，参见[两种模式](#-两种模式)。 |
+| **2026‑11‑30** | 🆕 **新增连连控**：已支持 [连连控](https://www.asklink.com)（AskLink），屏幕、分辨率调节与 App 资源库同 UU远程；连连控移动端单指滑用于本地平移画面，滚动改为按住约半秒再拖，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条)；首次使用参见[快速上手](#-快速上手)。 |
+| **2026‑11‑26** | ℹ️ **关于向日葵**：上游社区另有向日葵官方适配的 [Snug · 向日葵版](https://github.com/skyvense/snug-sunlogin)（独立维护、含 Windows 端）；向日葵用户请至该仓库获取支持。 |
 | **2026‑11‑23** | 🆕 **新增 CrossDesk**：已支持免费、开源的远控软件 [CrossDesk](https://github.com/kunkundi/crossdesk)，支持持久宿主日志识别、`CSDM` 隐私触控直通与空闲无感重启；首次使用参见[快速上手](#-快速上手)。 |
 | **2026‑11‑18** | 💎 **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk 或连连控。 |
 | **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.11.2`）的产品体验、多屏多远控适配与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）** 打造。
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.12.1`）的产品体验、触摸 / 桌面双模式架构、双档字号调节与交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）** 原生打造。
 
 ---
 
@@ -65,148 +66,123 @@
 | :--- | :--- | :--- | :--- |
 | **1. 远控** | Windows 与手机均安装 [UU远程](https://uuyc.163.com/) | Windows 与手机均安装 [CrossDesk](https://github.com/kunkundi/crossdesk) | Windows 与手机均安装 [连连控](https://www.asklink.com) |
 | **2. 启动与驱动** | 安装并运行 SnugWin（首次若提示缺驱动，点击顶部「立即一键安装驱动」） | 同左 | 同左 |
-| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，再点击设置页顶部 **「一键重启远控」**（重启 `CrossDeskService` 与 CrossDesk 以识别新屏） | 建议在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，屏幕随即上线（下次连接直接可见） |
+| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，再点击设置页顶部 **「一键重启远控」**（或开启空闲自动静默重启） | 建议在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，屏幕随即上线 |
 | **4. 手机模式** | 开箱即用，无需切换 | 在手机端悬浮菜单/设置中将 **「相对鼠标」切换为「绝对鼠标」**（支持 CrossDesk 隐私屏） | 每次连接后，在控制面板将输入模式选为 **「触控」**（默认为「光标」） |
-| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 | 连接 Windows，在控制面板切换显示器，选末尾一项（或切换对应屏幕） |
-| **6. 结束 / 退出** | 断开或「退出手机屏」后窗口归位并撤除虚拟屏（设为「常驻」除外） | 断开后自动把窗口归位并保留提前准备的屏幕（空闲时防误滑入）；手机端「退出手机屏」仅还原窗口、保留屏幕 | 同 UU远程；滚动为按住约半秒再拖，参见[原生手势](#原生手势与悬浮操作条) |
+| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 | 连接 Windows，在控制面板切换显示器，选末尾一项 |
+| **6. 使用与退出** | 屏幕显示 App 资源库，点击 App 或窗口即铺满全屏；右上角进入「屏幕设置」 | 同左；退出仅还原窗口并保留常驻屏幕 | 同左；滚动为按住约半秒再拖，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) |
 
 - **平板、电脑或横屏手机**：先在 **设置 → 多屏管理** 添加对应屏幕，连接后在远控中选择该屏
-- **CrossDesk 何时再重启**：仅在新增/改比例虚拟屏，或开机后 CrossDesk 先于 SnugWin 启动时，点击设置页 **「一键重启远控」** 即可（开启「空闲时自动静默重启 CrossDesk」后可自动后台完成）
-- **连连控未开启「提前准备虚拟屏」时**：Snug 的屏在连接后建立，本次连接的显示器列表中没有它，托盘与设置顶部会提示「重新连接 连连控 以识别新屏幕」；断开后 **15 秒内**重新连接即可选择
+- **键盘、鼠标操作**：可将任意屏幕切换为**桌面模式**，参见[两种模式](#-两种模式)
+- **画质建议**：远控端画质建议调至最高；平板上仍偏软时可将分辨率调至「最清晰」
+- **CrossDesk、连连控**：重启与重连时机详见[已知限制](docs/limitations.md)
 
 ---
 
-## ✨ 每台设备，原生体验
+## 📐 每台设备，专属屏幕
 
-远程控制软件默认将整块桌面等比压缩进控制端屏幕，比例不符即留黑边，文字与控件随之缩小数倍。SnugWin 为每台控制端建立一块比例匹配的专属虚拟屏：手机与平板按移动端尺度铺满并配原生触控手势；电脑按控制端分辨率全屏铺满无黑边。
+远控软件默认将整块物理桌面等比缩放至控制端：比例不符即留黑边，文字与控件随之缩小。SnugWin 通过 `virtual-display-rs` 为每台控制端按机型比例新建一块专属虚拟屏幕；屏上的交互方式则由其[模式](#-两种模式)决定，与设备类别无关。
 
-### 手机：竖屏 · 横屏
+<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/compare-uu-original.cf4158d1.png" width="36%" alt="UU远程 原版：整块桌面缩小显示于手机屏幕"> <img src="https://dl.zephyrxiang.com/snug/media/phone-claude-code.93e21d9d.png" width="36%" alt="Snug：窗口铺满全屏，字号放大"><br><sub>同一内容 · 左：UU远程 原版 · 右：Snug</sub></p>
 
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/compare-uu-original.cf4158d1.png" width="36%" alt="原版远控：整块桌面缩小显示于手机屏幕"> <img src="https://dl.zephyrxiang.com/snug/media/phone-claude-code.93e21d9d.png" width="36%" alt="Snug：窗口铺满全屏，字号放大"><br><sub>同一内容 · 左：原版远控 · 右：Snug 效果示意</sub></p>
-
-* **竖屏、横屏**：按机型计算比例并经 Windows CCD 高 DPI 呈现；横屏适合代码、终端与宽幅页面
-* **专属虚拟屏**：支持 **UU远程** 四路探测（GameViewer 覆盖窗、UIA 控制器列表、`GameViewerServer` 推流日志增长与 TCP 辅助诊断）、**CrossDesk**（`CrossDeskService` 持久宿主日志与进程存活检测）与 **连连控（AskLink）**（受控悬浮窗探测与按连接认屏追踪）；通过 `virtual-display-rs` 按 SnugWin 归属 ID 隔离管理，只清理自身虚拟屏
-* **窗口铺满**：选中的窗口通过 DWM 扩展边框补偿精确贴满手机屏
-* **字号放大**：终端、VS Code、Cursor 等编辑器自动放大字号，按 App 分别记忆，并在恢复原位时自动缩回
-* **同会话重进手机屏**：在手机端退出手机屏后，本次会话期间会在主屏右下角保留轻量化 **「进入手机屏」** 悬浮胶囊并在托盘提供重进入口，随时一键恢复竖屏
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-landscape-web.a1670af8.png" width="72%" alt="手机横屏：宽幅网页完整呈现"><br><sub>横屏：宽幅页面完整呈现</sub></p>
-
-### 原生手势与悬浮操作条
-
-远程客户端手机端常沿用触控板鼠标逻辑；SnugWin 通过独立高优先级 `WH_MOUSE_LL` 钩子 + 异步重放队列（兼容 CrossDesk 隐私输入守卫标记透传），在手机屏与平板屏内按触屏习惯重新映射：
-
-| 手机上的操作 | 原版远控 | SnugWin · UU远程、CrossDesk | SnugWin · 连连控（AskLink） |
-| :--- | :--- | :--- | :--- |
-| 单指滑动 | 鼠标拖拽，容易误选文字 | 页面平滑滚动，松手带 60fps 惯性 | 不可用：连连控手机端本地用于平移画面 |
-| 长按约 0.5 秒后拖动 | 鼠标拖拽 | 精确还原按压原点划选文字；松手弹出 **「复制 \| 粘贴 \| 删除」** 悬浮操作条 | 页面平滑滚动，松手带 60fps 惯性 |
-| 长按松开 | 普通左键点击 | 调出右键菜单（可在设置中单独关闭，避免终端误触发右键粘贴） | 右键菜单（长按约 1 秒由连连控触发） |
-| 浏览器标签栏点击 | — | Edge / Chrome / Firefox 等原生标签页区域直通点击，零延迟切换 | 同左 |
-| 仅接管注入事件 | — | 默认只翻译远控注入的触控，本机物理鼠标跨入虚拟屏仍保持原生操控（可在设置切换） | 同左 |
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-demo.2cee4e81.webp" width="30%" alt="实机演示：打开窗口、弹出键盘输入命令、单指滚动、返回列表"> <img src="https://dl.zephyrxiang.com/snug/media/phone-context-menu.997dd70f.png" width="30%" alt="长按调出右键菜单"><br><sub>单指滚动 · 长按调出右键菜单</sub></p>
-
-> 划选悬浮操作条会自动识别当前窗口类型：**复制**在终端自动发送 `Ctrl+Shift+C`、普通窗口发送 `Ctrl+C`；**粘贴**在 Windows Terminal 自动发送 `Ctrl+Shift+V`、其他应用发送 `Ctrl+V`；**删除**发送 `Backspace` 清除可编辑选区而不覆盖剪贴板。
-> - **CrossDesk**：手机端须选「绝对鼠标」以启用触控手势翻译。
-> - **连连控**：手机端须选「触控」。滚动改为按住约半秒再拖动，同样跟手并保留 60fps 惯性；长按约 1 秒为右键；拖选文字不可用。**单指滑不能滚动的原因**：连连控手机端在本地把单指滑用于平移画面，不发送至被控端（上游实机核实）；SnugWin 运行在被控电脑上，收不到的操作无从转换，只能由连连控客户端开放。
-
-### 平板：铺满 · 原生手势
-
-平板远程 Windows 以往多需外接键盘与鼠标；SnugWin 平板屏按机型铺满，触控即用。
-
-* **横屏、竖屏**：按机型计算比例，全屏铺满
-* **原生手势**：同手机屏，滚动、右键、拖选均由触控完成，无需外接鼠标
-* **左右两栏**：横屏时 App 资源库自动切换为左右两栏，左侧 App 列表、右侧窗口列表
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/ipad-landscape-vscode.7524622f.png" width="56%" alt="平板横屏：VS Code 铺满全屏，字号放大"> <img src="https://dl.zephyrxiang.com/snug/media/ipad-portrait-safari.22fa3ccc.png" width="27%" alt="平板竖屏：网页铺满全屏"><br><sub>平板 · 横屏 · 竖屏</sub></p>
-
-### 电脑：铺满 · 无黑边
-
-SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干扰原有物理显示器。
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/macbook-uu-original.4c593493.png" width="46%" alt="原版远控：不同比例屏幕上下留黑边，文字缩小"> <img src="https://dl.zephyrxiang.com/snug/media/macbook-snug.32bf15ab.png" width="46%" alt="Snug 电脑屏：同一窗口铺满无黑边"><br><sub>同一窗口 · 左：原版远控 · 右：Snug 电脑屏</sub></p>
-
-* **分辨率一致**：内置常见电脑与笔记本分辨率，也支持自定义分辨率
-* **保留电脑操作**：不转换触屏手势、不放大字号，鼠标与键盘保持原生桌面习惯
-* **App 资源库**：屏幕左边缘小竖条随时呼出，一键切换或把其他屏幕的窗口搬到当前电脑屏
-
----
-
-## 🧩 一台 Windows，所有设备
-
-每块虚拟屏的设备类型、机型型号、方向与名称均可自定义，最多支持 **4 块** 并独立开关。
-
-| 屏幕 | 比例与尺寸 | 屏上功能 |
+| 屏幕 | 比例与尺寸 | 默认模式 |
 | :--- | :--- | :--- |
-| 手机 · 竖 / 横 | 按机型计算比例，高 DPI 铺满；分辨率可调（见 [分辨率](#分辨率)） | App 资源库、底部指示条、原生手势、悬浮操作条、字号放大 |
-| 平板 · 横 / 竖 | 按机型计算比例；分辨率可调（见 [分辨率](#分辨率)） | 同上；横屏为左右两栏布局 |
-| 电脑 · 横 | 与控制端分辨率一致，无黑边 | 左边缘小竖条 App 资源库，保留原生键鼠操作 |
+| 手机 · 竖 / 横 | 按机型计算比例，底部预留指示条，2 倍渲染适配 | 触摸 |
+| 平板 · 横 / 竖 | 按机型计算比例，画面清晰且点按精准 | 触摸 |
+| 电脑 · 横 | 与控制端分辨率一致，点对点显示 | 桌面 |
 
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/uu-screen-list.a161e201.png" width="48%" alt="远控屏幕菜单中的多块 Snug 虚拟屏"><br><sub>远控屏幕列表中的多块 Snug 虚拟屏示意</sub></p>
+### 添加屏幕
 
-* **一机两向 / 多机轮换 / 跨设备**：同一台手机可设竖屏与横屏各一块（支持一键添加另一方向），也可手机、平板、电脑各设一块按需切换
-* **设为常驻屏 / 提前准备虚拟屏**：可将任意虚拟屏设为常驻，或开启「提前准备虚拟屏」配合 CrossDesk（启动时认屏，支持空闲时后台静默重启无感刷新）与连连控（连接时认屏）使用；设置页提供「为什么？」气泡说明各家远控何时识别新屏
-* **全机型比例库与自定义比例**：内置 `Assets/device-models.json`（覆盖 19 个品牌、约 785 款手机与 46 款平板，以及常见电脑分辨率），支持 UU 控制端按设备名自动匹配机型与快速通用比例；手机、平板支持「自定义比例」（如 `9 × 20`），电脑支持「自定义分辨率」（如 `1920 × 1080`）
+最多支持同时开启 **4 块**虚拟屏幕，各自独立开关与 EDID 身份绑定；暂不使用的屏幕停用后不再在远程时建立。
+
+| 项目 | 说明 |
+| :--- | :--- |
+| 设备 | 手机、平板或电脑；决定初始比例与默认模式 |
+| 型号 | 内置 19 个品牌 785 款手机与 46 款平板及常见桌面分辨率；亦可自定义比例（如 `9 × 20`）或分辨率（如 `1920 × 1080`）。更换即时生效 |
+| 方向 | 竖屏或横屏，添加时选定；支持在屏幕详情一键添加另一方向 |
+| 名字 | 显示于远控的屏幕列表，方便识别（名字下次远程连接时生效） |
+| 模式 | 「触摸」或「桌面」，可在不重连的前提下随时切换，参见[两种模式](#-两种模式) |
 
 ### 分辨率
 
-手机屏、平板屏默认按移动端字号定宽；需要一屏装下更多内容时，保持比例调高分辨率。
+手机、平板屏幕默认按移动端舒适阅读宽度设定基准宽度；若希望一屏装下更多代码与内容，可保持比例在线调高分辨率：
 
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/settings-resolution.be2521a8.png" width="56%" alt="调整分辨率窗口：整屏预览、点数与清晰度、滑块"> <img src="https://dl.zephyrxiang.com/snug/media/phone-resolution.bbc18904.png" width="25%" alt="手机屏上的分辨率页：预览、点数与清晰度、滑块"><br><sub>左：设置中的调整窗口（iPad 横屏示意）· 右：手机屏上的分辨率页</sub></p>
+- **先预览，后生效**：拖动滑块仅实时预览排版密度；点击「应用」在线切换，屏幕不掉线
+- **最清晰档位**：滑块自动标出与控制端物理像素对应的「最清晰」刻度，下方即时提示清晰度百分比
+- **入口与记忆**：在设置中对应屏幕点击「分辨率…」，或直接在触摸屏「屏幕设置 → 显示 → 分辨率」调整；各屏幕按横竖屏分别记忆，更换型号后自动重置为默认
+- **固定竖屏像素（可选）**：选好「小米 15 Ultra」并在 `%LocalAppData%\SnugWin\config.json` 中为对应竖屏条目添加 `"fixedNativePixels": true`，重启后虚拟屏恒定使用 **1440 × 3200**，不随窗口最小宽度自动拓宽
 
-* **先预览，后生效**：拖动滑块仅改变实时预览；点击「应用」在线平滑换档，屏幕不掉线、无需重连
-* **最清晰**：滑块标出推送像素与控制端屏幕一致的一档（如 iPhone 17 Pro Max 竖屏为 `660` 点）；低于此档画面略软，高于此档仅增加空间
-* **两处入口**：桌面端 **设置首页 / 多屏管理** 的 **「分辨率」** 按钮（独立大窗口预览）；手机屏、平板屏 App 资源库右上角型号页的 **「分辨率」**
-* **分别保存**：每块屏幕、横竖屏各自设定；更换到其他型号后自动恢复默认（重选同一型号保留设定）
+### 设为常驻屏（主屏）
 
----
-
-## 🗂 App 资源库
-
-手机屏与平板屏的首页专为指尖操作设计（1:1 复刻 iOS 资源库交互），查找、打开、切换、新建窗口、关闭或退出应用无需回到电脑前：
-
-* **运行中**：按「当前 App / 其他 App」分层卡片展示，窗口无论在主屏、副屏还是最小化均可直接拉上手机屏
-* **全部**：4 列应用图标网格，使用 Win32 `IShellItemImageFactory` 提取 **128×128** 高清透明图标，同时扫描传统桌面程序与 `shell:AppsFolder` 商店/UWP 应用（如 Windows Terminal、设置等）
-* **实时搜索**：匹配应用名与窗口标题，支持中英文、拼音全拼、常见 App 多音字扩展及首字母（如输入 `blbl` 找到「哔哩哔哩」、`bwl` 找到「备忘录」）
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-app-library.865fc506.png" width="30%" alt="运行中：手机屏上窗口所属的 App 置于最上方"> <img src="https://dl.zephyrxiang.com/snug/media/phone-all-apps.7d4ada60.png" width="30%" alt="全部：本机全部 App 的图标网格"> <img src="https://dl.zephyrxiang.com/snug/media/phone-search.d365e194.png" width="30%" alt="搜索：输入 bwl 找到备忘录"><br><sub>运行中 · 全部 · 拼音首字母搜索</sub></p>
-
-* **左右两栏**：横屏手机与平板上，左栏为 App，右栏为所选 App 的窗口
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-landscape-library.30220d6f.png" width="54%" alt="横屏手机：App 资源库左栏为 App，右栏为所选 App 的窗口"> <img src="https://dl.zephyrxiang.com/snug/media/ipad-landscape-library.b0f8b829.png" width="39%" alt="平板横屏：App 资源库左栏为 App，右栏为所选 App 的窗口"><br><sub>左右两栏 · 横屏手机 · 平板</sub></p>
-
-* **电脑屏侧边栏**：远程时屏幕左边缘保留小竖条，轻点呼出 App 资源库，一键将其他屏幕上的窗口移至当前屏或还原
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/mac-library-panel.686cc617.png" width="38%" alt="电脑屏 App 资源库：左边缘小竖条打开，一键切换、移至此屏、还原"><br><sub>电脑屏：左边缘小竖条打开 App 资源库</sub></p>
-
-| 操作 | 方式 |
-| :--- | :--- |
-| 打开窗口 | 轻点窗口卡片即铺满手机屏；轻点 App 激活或拉起最近窗口 |
-| 新建窗口 | 轻点 App 卡片右上角「新建窗口」，新窗口直接按手机屏宽度打开 |
-| 关闭 / 退出 | 轻点关闭或退出后需再点一次确认，防误触；10 秒未退出时支持强制结束 |
-| 退出手机屏 | 轻点右上角「退出手机屏」并确认，窗口归位、手机屏撤除（CrossDesk 下还原窗口并保留屏幕；连连控下退出后请在控制面板切换显示器） |
-
-### 与 iPhone 一致的操作
-
-| iPhone | SnugWin 手机屏 / 平板屏 |
-| :--- | :--- |
-| App 资源库 | 首页：查找、打开与管理电脑上的桌面与 UWP 应用 |
-| 底部小横条 | 点击或单指上滑，随时回到 App 资源库 |
-| 左上角「‹ 返回」 | 回到当前放在手机屏上的窗口；点击置顶窗口关闭按钮时先归位再关闭 |
-
-### 适配任意 App
-
-对限定最小宽度的应用（如部分 IDE、设置窗），SnugWin 会先尝试手机宽度；若窗口拒绝再窄，则自动把虚拟屏切换到恰好容纳它的同比例档位再铺满，确保内容不裁切、坐标点按准确。
-
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-chatgpt.a28ef053.png" width="36%" alt="AI 桌面应用铺满 Snug 手机屏"> <img src="https://dl.zephyrxiang.com/snug/media/phone-fit-settings.4e526ad6.png" width="36%" alt="设有最小宽度的系统设置完整铺满手机屏"><br><sub>左：任意原生桌面窗口 · 右：设有最小宽度的设置窗仍完整铺满</sub></p>
+可选，默认不启用。开启后所选虚拟屏在未连入远程时即保持在线，并可用作启动即认屏远控的固定入口；断开远程时屏上窗口原样保留。随时可在设置中取消或在触摸屏「屏幕设置 → 取消主屏」一键关闭。
 
 ---
 
-## 📸 截图与裁剪
+## 🔀 两种模式
 
-适用于手机屏与平板屏。在 SnugWin 设置中开启「相机键」后，底部小横条左侧出现相机图标；轻点即截取当前窗口原画写入 Windows 剪贴板（不受远控压缩画质影响），并在左下角浮出缩略图预览；轻点缩略图可进入 **8 把手裁剪模式**，以裁剪区域替换剪贴板内容。
+每块屏幕都可以独立选择 **「触摸」** 或 **「桌面」** 模式，与设备原本是手机、平板还是电脑无关：触摸模式面向手指点按与单窗专注，桌面模式面向键盘、鼠标与多窗并行。
 
-<p align="center"><img src="https://dl.zephyrxiang.com/snug/media/phone-screenshot-thumbnail.3dfb4e94.png" width="30%" alt="截图后左下角显示缩略图"> <img src="https://dl.zephyrxiang.com/snug/media/phone-screenshot-crop.0bd33902.png" width="30%" alt="裁剪：拖动四角或四边收窄选区"><br><sub>左：截图后显示缩略图 · 右：轻点进入 8 把手裁剪</sub></p>
+| | ✋ 触摸模式 | 🖥 桌面模式 |
+| :--- | :--- | :--- |
+| **适用场景** | 手机竖握/横握、平板手指或触控笔操控 | 电脑远程、平板接键鼠、手机外接键鼠 |
+| **窗口排布** | 一次专注一个窗口，自动铺满整块屏幕 | 多个窗口自由排布，保持原有尺寸 |
+| **触控与键鼠** | 单指下滑滚动 · 长按拖动划选 · 长按松开右键 | 原生鼠键交互，不转换触控手势 |
+| **字号放大** | 终端与代码编辑器按设备档位自动调整（手机默认放大 +2，平板默认不放大） | 不自动调整字号，可在 App 中按 `Ctrl + +` / `Ctrl + -` 缩放 |
+| **App 资源库** | 全屏首页展示，底部条随时返回 | 屏幕左边缘小竖条点击展开 |
+| **屏幕截图** | 支持原图截图至剪贴板与 8 向裁剪 | 无须占用额外面板 |
+| **默认设备** | 手机、平板 | 电脑 |
+
+- **三处切换，即时生效**：可在 **设置 → 多屏管理** 各屏幕卡片、触摸模式屏幕 **「屏幕设置」**，或桌面模式 App 资源库顶部一键点击 **「切换到触摸模式」**；切换前先归位当前屏幕上的窗口并将屏幕恢复至基准宽度，无需重新连接远控。
+
+---
+
+## ✋ 触摸模式
+
+### App 资源库
+
+直接在移动端管理主机上的所有应用，无须回到电脑桌前：
+
+- **运行中**：按应用聚合全部已打开窗口（无论位于哪块显示器、全屏或最小化），窗口卡片带 **「新窗口」** / **「退出」** 按钮，当前放置的窗口标有 **「正在显示」**
+- **全部**：本机已安装应用图标网格，点击未启动应用即可拉起
+- **拼音首字母搜索**：支持中文名、英文名、拼音全拼与首字母搜索（如输入 `jsb` 搜索「记事本」）
+- **横屏双栏布局**：横屏手机与平板自动切换左栏应用列表、右栏窗口与控制卡片
+- **顶部栏与屏幕设置**：左上角带字胶囊 **「‹ App 名」** 返回正在显示的窗口，右上角 **「屏幕设置」** 管理模式、型号、分辨率、取消主屏与 **「退出此屏幕」**
+
+### 窗口铺满与最小宽度适配
+
+点击窗口或应用后，目标窗口自动移入并铺满虚拟屏幕；切换到另一个窗口时，原窗口自动还原至物理桌面原处（UWP / 最小化 / 全屏状态均自动恢复）。当应用自身限制最小宽度时，虚拟屏会自动平滑切换至恰好容纳的清晰宽度档位。
+
+### 原生手势与悬浮操作条
+
+| 触屏手势 | UU远程 原版 | SnugWin · UU远程、CrossDesk | SnugWin · 连连控 |
+| :--- | :--- | :--- | :--- |
+| **单指滑动** | 鼠标拖拽（易误选文本） | 平滑页面滚动 + 60fps 惯性 | 本地平移画面（请用下方长按再拖滚动） |
+| **长按约 0.5 秒后拖动** | 鼠标拖拽 | 划选文本；松手弹出复制 / 粘贴 / 删除操作条 | 平滑页面滚动 + 60fps 惯性 |
+| **原地长按约 1 秒松开** | 普通左键 | 弹出右键菜单 | 弹出右键菜单 |
+
+### 双档字号放大
+
+- **仅针对终端与代码编辑器**：支持 Windows Terminal（`WindowsTerminal.exe` / `wt.exe`）、WezTerm、Alacritty、mintty、VS Code / Insiders、Cursor、Windsurf、Zed 自动放大与记忆，并在窗口归位时按同等步数缩回。
+- **手机、平板分两档记忆**：手机屏默认放大 **`+2` 级**，平板屏（含开启触摸模式的电脑屏）默认 **`0` 级不放大**；两档在 **设置 → 触控与字号** 与 `zoom.json`（`remembered` / `tablet`）中各自独立保存与清空。
+- **非支持应用在位说明**：停留在不可调字号应用上时，控制区直接说明「字号调整仅支持终端与代码编辑器 · 可在 App 中按 Ctrl + + / Ctrl + - 缩放 为什么？」，点击即可打开「调整字号」说明页。
+
+### 截图与裁剪
+
+在设置开启「底部截图按钮」后，虚拟屏底部 Home Bar 左侧显示相机按钮：点击截取当前置顶铺满窗口的原始像素（绕过远控有损压缩）并写入 Windows 剪贴板，点击左下角缩略图可进入 **8 向拖柄裁剪框**。
+
+---
+
+## 🖥 桌面模式（去黑边、字更大）
+
+### 去黑边、字更大
+
+针对电脑控电脑、平板配妙控键盘或手机外接鼠标场景，SnugWin 为控制端生成匹配分辨率与比例的扩展显示器，彻底消除远控端上下左右黑边，多窗口自由拖动、分屏与原样尺寸排布，文字锐利清晰且键鼠操作保持零拦截原生直通。
+
+### 左边缘 App 资源库
+
+远控只看到单屏时，点击桌面虚拟屏左边缘 18px 触发条即可打开浮动资源库面板：
+
+- **三组就地操作**：按位置分 **「此屏幕」**（切换 / 还原）、**「其他位置」**（显示「位于内建屏幕」或「位于「显示器名」」，一键「移到此屏幕」）、**「无窗口」**（点击打开），兼支持「全部」与拼音首字母搜索
+- **顶部与底部**：顶部显示屏幕名称、「桌面模式」标识及 **「切换到触摸模式」** 按钮；底部常驻提示「桌面模式不调整字号，可在 App 中按 Ctrl + + / Ctrl + - 缩放」
 
 ---
 
@@ -214,76 +190,40 @@ SnugWin 电脑屏按控制端分辨率建立，画面全屏无黑边，且不干
 
 | 方案 | 局限 | SnugWin |
 | :--- | :--- | :--- |
-| **AI 助手自带远程控制** | 仅绑定单一 AI 产品或仅限聊天框 | 直接操作电脑原生任意窗口（VS Code、终端、浏览器、微信等全部可用） |
-| **UU远程自带扩展终端** | 独立于本机现有终端会话 | 直接操控本机已经打开的终端与开发窗口，工作流无缝接续 |
-| **虚拟显示器工具 / 显卡欺骗器** | 单一比例、换设备留黑边；无触屏手势与窗口管理 | 每台设备专属屏幕；手机与平板自带原生手势、悬浮操作条与 App 资源库 |
+| **AI 助手内置远程** | 局限于单一聊天客户端或 CLI 会话 | 适用任意原生 Windows 应用、IDE 与终端窗口 |
+| **远控自带终端 / 虚拟窗** | 独立会话与本地桌面隔离，难以衔接已有 IDE 状态 | 直接操控你正在电脑上使用的本地真实窗口 |
+| **固定硬件欺骗器 / 普通虚拟屏** | 单一分辨率比例，切换设备仍有黑边，无触屏手势与窗口调度 | 每台设备专属屏幕 + 触摸/桌面双模式切换 + App 资源库 + 原生手势 |
 
 ---
 
 ## 📦 安装与更新
 
-> **系统要求**：Windows 10（2004+）/ Windows 11 x64，本机已安装 [网易 UU远程（GameViewer）](https://uuyc.163.com/)、[CrossDesk](https://github.com/kunkundi/crossdesk) 或 [连连控（AskLink）](https://www.asklink.com)。
-
 ### 方式一：一键安装包（推荐）
-
-1. 从 [Releases](https://github.com/nicocart/snug-win/releases/latest) 下载 `SnugWin-vX.Y.Z-win-x64-setup.exe` 并运行；
-2. 安装向导内默认勾选「安装 / 校验 `virtual-display-rs 0.3.1` 驱动」，将自动完成压缩包 SHA-256 校验、证书指纹校验（`5DFA7E68997ED52D4B10420407860D1C29B6F427`）与静默安装（若本机已存在共享 `Root\VirtualDisplayDriver` 的 OEM 虚拟屏驱动，会自动通过 `INSTALLFLAG_FORCE` 强绑就绪），并写入 `%ProgramData%\SnugWin\driver-ownership.json` 归属标记（绝不误删你原本自行安装的同款驱动）；
-3. 可按需勾选「创建桌面快捷方式」与「开机静默自启动（后台常驻托盘）」。
+下载 `SnugWin-vX.Y.Z-win-x64-setup.exe`，安装向导内置 `.NET 10` 运行时、虚拟显示器驱动安装校验（`Install-VirtualDisplayDriver.ps1` 会校验 SHA-256 与签名指纹，并通过 `%ProgramData%\SnugWin\driver-ownership.json` 保护用户原有自装驱动）以及可选的任务计划开机自启。
 
 ### 方式二：绿色便携版
-
-1. 下载 `SnugWin-vX.Y.Z-win-x64-selfcontained.zip` 解压到任意固定目录（压缩包已内置 `driver\` 目录）；
-2. 双击 `SnugWin.App.exe`（程序清单配置为 `requireAdministrator` + `PerMonitorV2`，允许 UAC 后常驻托盘）；若首次启动提示缺少虚拟屏驱动，直接在设置窗顶部点击 **「立即一键安装驱动」**（或手动右键 `driver\install-driver.cmd` → 以管理员身份运行）。
-
-### 开机自启动与自动更新
-
-* **开机静默自启动**：在设置窗「常规与手机屏」开启开关后，SnugWin 会通过 Windows **任务计划程序（Task Scheduler）** 注册一条 `HighestAvailable` 最高权限的登录启动任务（附带 `--minimized`），开机即可免 UAC 弹窗静默进托盘。
-* **应用内检查与热更新**：设置窗「关于与更新」及托盘菜单支持检查 GitHub 最新版本；点击「下载并更新重启」后会自动匹配当前包类型（自包含 / 框架依赖）、先校验 `checksums.txt` 的 SHA-256，再安全归位窗口、替换程序并重启。
-
----
-
-## 🧭 使用方式
-
-1. 确保电脑端已运行 SnugWin 与 **UU远程**、**CrossDesk** 或 **连连控**（使用 CrossDesk / 连连控时，建议在「多屏管理」开启「提前准备虚拟屏」，CrossDesk 还可通过「一键重启远控」或空闲静默重启刷新显示列表）；
-2. 手机或平板连入本机后，在远控的屏幕选择器中切换到「Snug 手机屏」（CrossDesk 请在手机端选「绝对鼠标」，连连控请在每次连接后将输入模式选为「触控」）；
-3. 首次使用可在 App 资源库右上角选择手机机型比例（换比例后 UU 侧切一次屏再切回，CrossDesk 点击设置页「一键重启远控」，连连控断开后 15 秒内重连即可精确对齐点按坐标）；
-4. 轻点 App 或窗口开始使用；断开远程连接后，SnugWin 自动把窗口还原回原位、恢复字号并按配置撤除或保留虚拟屏。
-
-> 💡 建议在远控端将画质调至最高：画质较低时画面模糊，平板上尤为明显；平板仍偏软时，可将分辨率调至「最清晰」，参见 [分辨率](#分辨率)。
-
-**固定竖屏像素（可选）**：选好「小米 15 Ultra」并退出 SnugWin，在 `%LocalAppData%\SnugWin\config.json` 的 `Screens` 数组中，仅给该手机竖屏条目加上 `"fixedNativePixels": true`，保存后重启。Windows 虚拟屏只请求 **1440 × 3200**，不随窗口内容改宽；删除该项或设为 `false` 即恢复默认适配。此选项不设置远控的传输分辨率或码率。
-
-固定模式仅适用于手机竖屏：宽 480–2160、高 800–4320 像素，宽高均为偶数，长边不超过短边的 3 倍。仅填比例（如 9 × 20）或超出固定模式范围时仍按默认策略适配；缺少宽高或宽高无效的条目不建屏。
+解压 `SnugWin-vX.Y.Z-win-x64-selfcontained.zip`，双击运行 `SnugWin.App.exe`（需 UAC 提权），若未装虚拟屏驱动可在设置页顶部点击 **「立即一键安装驱动」**，同样支持检查 GitHub Releases、SHA-256 校验与一键热更新。
 
 ---
 
 ## 🔒 隔离与还原
 
-* **只改动虚拟屏**：不修改主显示器分辨率与缩放，未切到虚拟屏时与原版远控完全一致。
-* **先记录，后搬窗**：所有窗口的原位置与缩放级数持久化保存在 `%LocalAppData%\SnugWin\phone-screen.json` 与 `left-behind.json`，即使断电或异常退出，下次启动也能自动恢复。
-* **不上传任何隐私数据**：除手动或可选开机检查 GitHub Release 新版本外，不连接任何第三方服务器；日志与配置全部仅保存在本地 `%LocalAppData%\SnugWin\`，截图仅写入本机剪贴板不留存。
+* **只改动 SnugWin 创建的虚拟屏**：绝不修改主显示器分辨率或用户的物理显示器配置（`OwnedDisplayBook` 独立记录身份与归属）。
+* **先记账，后搬窗**：窗口原始坐标、最大化/最小化状态与字号增量持久化保存在 `%LocalAppData%\SnugWin\`，支持跨屏幕 `Lend` 无损转交与崩溃启动自动恢复（扫描全部遗留账本文件并逐一还原）。
+* **隐私零上传**：仅按用户设定检查 GitHub Release 新版本，其余配置与日志均只留在本地 `%LocalAppData%\SnugWin\`，截图仅进入本机剪贴板。
 
 ---
 
 ## 🚧 已知限制
 
-| 限制 | 说明 |
-| :--- | :--- |
-| 依赖虚拟屏驱动管道 | 需要系统存在 `virtual-display-rs` 命名管道 `\\.\pipe\virtualdisplaydriver`；如未就绪，可在设置页「驱动与日志」点击「安装 / 修复驱动」 |
-| 需要管理员权限 | 为跨 UIPI 操控高权限窗口、设置 CCD 显示模式、重启远控服务及接管注入触控，清单需 `requireAdministrator`；正因如此开机自启依赖任务计划而非传统 `HKCU\Run` |
-| 多屏与设备并发 | 支持最多同时启用 **4 块虚拟屏**（手机、平板、电脑混合配置）；同一时刻由当前主连接远控接管 |
-| CrossDesk 启动认屏 | CrossDesk 仅在启动时枚举显示器，须开启「提前准备虚拟屏」并在新增/改比例后点一次「一键重启远控」（或开启空闲静默重启） |
-| 连连控连接时认屏 | 连连控仅在建立连接那一刻列出显示器：未开启「提前准备虚拟屏」时，新屏须断开后 15 秒内重新连接方可选择；开启后连接即可选择 |
-| 连连控单指滑不发送 | 连连控手机端在本地将单指滑用于平移画面，被控电脑收不到该事件；滚动请改用按住约半秒再拖动，拖选文字不可用 |
-| 换机型比例后点按对齐 | 更改手机分辨率比例后，UU 侧需切换一次屏幕再切回，CrossDesk 点击「一键重启远控」，连连控断开重连即可同步精确点按 |
-| 仅 Windows 11/10 x64 | 在 Windows 11 x64 + UU远程 / CrossDesk 实测验证；连连控 Windows 适配器按上游协议与跨平台逻辑同步适配，待 Windows 实机进一步核验细节；Windows 10 2004+ 理论支持 |
+完整通用及 UU远程、CrossDesk、连连控限制列表请参见：[docs/limitations.md](docs/limitations.md)
 
 ---
 
 ## 🔧 开发
 
 * **技术栈**：C# / `.NET 10 LTS` / WPF (`PerMonitorV2`) + `Win32 / UIAutomation / CCD / WH_MOUSE_LL` + `Inno Setup 6`
-* **三层架构**：`SnugWin.Core`（纯逻辑、多远控状态机与触控归一化）→ `SnugWin.Windows`（显示、搬窗、输入钩子、UU / CrossDesk / 连连控传感、自启与更新）→ `SnugWin.App`（现代浅/暗自适应 WPF 界面与托盘宿主）
+* **三层架构**：`SnugWin.Core`（核心状态机、`DeskCore` / `TouchDesk` / `DesktopDesk`、模式与双档缩放配置）→ `SnugWin.Windows`（IDdCx 虚拟屏、搬窗、输入钩子、UU / CrossDesk / 连连控传感、自启与热更）→ `SnugWin.App`（浅/暗自适应 WPF 界面）
 
 ```powershell
 # 构建（零警告门禁）并运行全部单元测试
@@ -294,28 +234,25 @@ dotnet test SnugWin.sln -c Release --no-build
 dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-contained true -o publish-out
 ```
 
-* **接入其他远控**：`SnugWin.Core` 的多远控适配层已解耦，欢迎提 PR 接入其他远控软件或 fork 自行适配。
-* CI / 自动发版由 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 与 [`.github/workflows/release.yml`](.github/workflows/release.yml) 驱动：推送 `main` 自动跑构建与测试，推送 `v*` tag 自动产出 `setup.exe` 安装包、自包含/框架依赖双 zip、校验过的 `virtual-display-rs` 驱动包与 `checksums.txt`。
-* 完整第三方依赖与许可信息见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+* 第三方组件与开源许可详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ---
 
 ## 🧹 卸载
 
-1. 若通过安装包安装：从 Windows「设置 → 应用」直接卸载 SnugWin，卸载程序会自动清理 `SnugWinAutoStart` 自启任务计划，并依据 `%ProgramData%\SnugWin\driver-ownership.json` 仅在驱动由 SnugWin 安装时才安全卸载驱动（保留用户原有自装驱动）；
-2. 若使用绿色版：先从托盘「退出 SnugWin（先还原窗口）」，关闭设置页「开机静默自启动」后删除程序目录；
-3. 可选清理本地配置与日志：`%LocalAppData%\SnugWin\`。
+1. **安装包版本**：从 Windows「设置 → 应用」卸载 SnugWin，自动清理 `SnugWinAutoStart` 任务计划并按归属账本安全卸载自带驱动；
+2. **绿色版**：托盘选择「退出 SnugWin（先还原窗口）」，关闭开机自启后删除程序文件夹，并可按需清理 `%LocalAppData%\SnugWin\`。
 
 ---
 
 ## 🙏 致谢
 
-首先，谨向 **[网易 UU远程](https://uuyc.163.com/)** 致以诚挚的敬意——稳定低延迟的免费远程控制能力让手机端随时操控桌面主机成为可能。
+首先，谨向 **[网易 UU远程](https://uuyc.163.com/)** 致以诚挚的敬意——稳定低延迟的免费远程控制能力让移动端随时高效使用桌面主机成为可能。
 
-同样感谢以下项目与社区工作：
+同样感谢以下项目与贡献者：
 
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供全部产品理念、核心状态机模型、多远控架构（含上游贡献者 Nexmoe 的 CrossDesk 初版适配与 iPhone Duo 内屏原生比例改进、连连控适配设计及 李小双、11ze、rangerTao 等社区改进）、双屏叠片图标设计、机型库数据集及本页演示素材；
-* [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按其公开日志与窗口/输入行为对接，不含其代码；
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供产品设计、状态机模型、触摸/桌面双模式架构、双档字号逻辑、多远控适配（含 Nexmoe、李小双、11ze、rangerTao 等上游社区改进）与本页素材；
+* [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按公开可观测行为对接，不含其源码；
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs)（MIT License）：Windows IddCx 虚拟显示器驱动与命名管道服务；
 * **社区贡献者**：感谢 [@WilliamLambertCN](https://github.com/WilliamLambertCN)（PR #1：EDID 虚拟屏身份绑定、IPC 加固、固定竖屏像素与会话采样稳定性）、[@Jym2004](https://github.com/Jym2004)（PR #2：UIA 控制端读取与离屏唤醒、桌面端筛选、虚拟屏离线恢复与超级屏让路）、[@orion-wh](https://github.com/orion-wh)（PR #3：显示拓扑竞态与幽灵容器冲突修复、连续失败熔断器、modeset 节流与开机防闪烁）与 [@NineNightMeow](https://github.com/NineNightMeow)（PR #4：建屏期间物理显示器瞬时拓扑空窗容忍、发布前安全校验与显示变更后遗留屏清理）。
 
@@ -327,4 +264,4 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 
 ## 📄 许可证
 
-[MIT](LICENSE) © 2026 AoyamaShou · zephyr4123 · nicocat
+[MIT](LICENSE) © 2026 AoyamaShou · zephyr4123 · nicocart
