@@ -25,4 +25,32 @@ public sealed record SnugPaths(string DataDirectory)
 
     public string BroughtFileForScreen(string screenId) =>
         Path.Combine(DataDirectory, $"computer-brought-{screenId}.json");
+
+    /// <summary>
+    /// Enumerates screen IDs that still have un-returned placed or brought records on disk.
+    /// </summary>
+    public IReadOnlyList<string> EnumeratePendingScreenIds()
+    {
+        if (!Directory.Exists(DataDirectory)) return [];
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(PhoneRecordFile))
+            ids.Add(Config.ScreenConfig.LegacyPhoneId);
+
+        foreach (var file in Directory.EnumerateFiles(DataDirectory, "screen-*.json"))
+        {
+            var stem = Path.GetFileNameWithoutExtension(file);
+            if (stem.Length > "screen-".Length)
+                ids.Add(stem["screen-".Length..]);
+        }
+
+        foreach (var file in Directory.EnumerateFiles(DataDirectory, "computer-brought-*.json"))
+        {
+            var stem = Path.GetFileNameWithoutExtension(file);
+            if (stem.Length > "computer-brought-".Length)
+                ids.Add(stem["computer-brought-".Length..]);
+        }
+
+        return ids.ToList();
+    }
 }

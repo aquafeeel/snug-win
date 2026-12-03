@@ -23,6 +23,8 @@ public interface IPhoneDisplays
     Task SetWidthAsync(uint displayId, int width, CancellationToken ct = default);
     RectD? BoundsOf(uint displayId);
     RectD? WindowAreaOf(uint displayId);
+    RectD? WindowAreaOf(uint displayId, bool withHomeBar) =>
+        withHomeBar ? WindowAreaOf(displayId) : BoundsOf(displayId) ?? WindowAreaOf(displayId);
     RectD? HomeBarAreaOf(uint displayId) => null;
     RectD? MainArea();
     IReadOnlyList<OtherDisplay> OtherDisplays();

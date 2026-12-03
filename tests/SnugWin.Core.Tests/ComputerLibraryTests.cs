@@ -147,7 +147,7 @@ public sealed class ComputerLibraryTests : IDisposable
 
         var wishes = ScreenPlan.Wishes(cfg, remote: true);
         Assert.Single(wishes);
-        Assert.Equal(ScreenBehavior.Computer, wishes[0].Behavior);
+        Assert.Equal(ScreenBehavior.Desktop, wishes[0].Behavior);
 
         desks.SetRemote(true);
         desks.SetWishes(wishes);

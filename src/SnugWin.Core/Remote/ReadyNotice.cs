@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using SnugWin.Core.PhoneScreen;
+
 namespace SnugWin.Core.Remote;
 
 public enum HelpReasonIcon
@@ -10,7 +12,9 @@ public enum HelpReasonIcon
     Link,
     Check,
     Rotate,
-    Switch
+    Switch,
+    Touch,
+    Desktop
 }
 
 public sealed record HelpReasonItem(
@@ -33,9 +37,18 @@ public static class ReadyNotice
         Title: "可以开几块屏",
         Reasons:
         [
-            new(HelpReasonIcon.Rotate, "横竖切换", "同一台设备横竖各一块，在远控里切屏"),
-            new(HelpReasonIcon.Switch, "换设备", "用另一台设备时，直接选为它准备的屏")
+            new(HelpReasonIcon.Rotate, "横竖切换", "同一台设备横竖各设一块屏幕，在远控中切换"),
+            new(HelpReasonIcon.Switch, "换设备", "使用另一台设备时，直接选择为其准备的屏幕")
         ]);
+
+    public static readonly HelpPopoverContent Modes = new(
+        Title: "两种模式",
+        Reasons:
+        [
+            new(HelpReasonIcon.Touch, ScreenBehavior.Touch.ModeTitle(), ScreenBehavior.Touch.Brief()),
+            new(HelpReasonIcon.Desktop, ScreenBehavior.Desktop.ModeTitle(), ScreenBehavior.Desktop.Brief())
+        ],
+        Footnote: ScreenBehaviorExtensions.DefaultsText);
 
     public static string Detail(IReadOnlyList<RemoteIdentity> remotes)
     {

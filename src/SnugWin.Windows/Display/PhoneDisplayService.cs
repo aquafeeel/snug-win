@@ -716,20 +716,28 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     public int? WidthOf(uint displayId) => Confirmed(displayId)?.Width;
     public RectD? BoundsOf(uint displayId) => Confirmed(displayId)?.Monitor.Bounds;
 
-    public RectD? WindowAreaOf(uint displayId) => Confirmed(displayId) is { } screen ? WindowArea(screen) : null;
+    public RectD? WindowAreaOf(uint displayId) =>
+        Confirmed(displayId) is { } screen
+            ? WindowArea(screen, withHomeBar: screen.Fit.Kind != DeviceKind.Computer)
+            : null;
+
+    public RectD? WindowAreaOf(uint displayId, bool withHomeBar) =>
+        Confirmed(displayId) is { } screen
+            ? WindowArea(screen, withHomeBar)
+            : null;
 
     public RectD? HomeBarAreaOf(uint displayId)
     {
-        if (Confirmed(displayId) is not { } screen || screen.Fit.Kind == DeviceKind.Computer) return null;
+        if (Confirmed(displayId) is not { } screen) return null;
         var work = screen.Monitor.WorkArea;
-        var area = WindowArea(screen);
+        var area = WindowArea(screen, withHomeBar: true);
         return new RectD(work.X, area.MaxY, work.Width, Math.Max(28, work.MaxY - area.MaxY));
     }
 
-    private static RectD WindowArea((MonitorSnapshot Monitor, ScreenFit Fit, int Width) screen)
+    private static RectD WindowArea((MonitorSnapshot Monitor, ScreenFit Fit, int Width) screen, bool withHomeBar)
     {
         var work = screen.Monitor.WorkArea;
-        if (screen.Fit.Kind == DeviceKind.Computer) return work;
+        if (!withHomeBar) return work;
         double scale = Math.Max(1.0, screen.Monitor.Mode.Width / (double)screen.Width);
         double bar = Math.Round(ScreenFit.HomeBarHeight(screen.Fit.Size(screen.Width)) * scale);
         return new(work.X, work.Y, work.Width, Math.Max(100, work.Height - bar));

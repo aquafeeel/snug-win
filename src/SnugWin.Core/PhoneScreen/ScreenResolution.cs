@@ -17,7 +17,7 @@ public readonly record struct ResolutionClarity(ResolutionClarityKind Kind, int 
     {
         ResolutionClarityKind.Soft => $"画面略软 · 像素为屏幕的 {Percent}%",
         ResolutionClarityKind.Sharpest => "最清晰 · 像素与屏幕一致",
-        _ => "最清晰 · 再往右只增加空间"
+        _ => "最清晰 · 继续右移仅增加显示空间"
     };
 
     public string ShortText => Kind == ResolutionClarityKind.Soft ? "画面略软" : "最清晰";

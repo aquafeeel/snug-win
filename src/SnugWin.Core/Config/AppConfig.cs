@@ -29,7 +29,22 @@ public sealed record AppConfig
     public bool Screenshot { get; init; } = false;
     public bool AutoCheckUpdates { get; init; } = true;
     public int ZoomSteps { get; init; } = 2;
+    public int TabletZoomSteps { get; init; } = 0;
     public AppThemeMode Theme { get; init; } = AppThemeMode.Light;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SnugWin.Core.PhoneScreen.ZoomSteps EffectiveZoomSteps => new(ZoomSteps, TabletZoomSteps);
+
+    public int ZoomStepsFor(ZoomGroup group) =>
+        group == ZoomGroup.Phone ? ZoomSteps : TabletZoomSteps;
+
+    public AppConfig WithZoomSteps(int steps, ZoomGroup group)
+    {
+        int clamped = steps.Clamp(MinZoomSteps, MaxZoomSteps);
+        return group == ZoomGroup.Phone
+            ? this with { ZoomSteps = clamped }
+            : this with { TabletZoomSteps = clamped };
+    }
     public PhoneChoice Phone { get; init; } = PhoneChoice.Standard;
     public IReadOnlyList<ScreenConfig>? Screens { get; init; }
     public string? MainScreen { get; init; }
@@ -50,7 +65,8 @@ public sealed record AppConfig
     public ScreenConfig? PrimaryTouchScreen()
     {
         var list = EffectiveScreens();
-        return list.FirstOrDefault(s => s.Orientation == ScreenOrientation.Portrait && s.Device.Kind == DeviceKind.Phone)
+        return list.FirstOrDefault(s => s.EffectiveBehavior == ScreenBehavior.Touch && s.Orientation == ScreenOrientation.Portrait && s.Device.Kind == DeviceKind.Phone)
+            ?? list.FirstOrDefault(s => s.EffectiveBehavior == ScreenBehavior.Touch)
             ?? list.FirstOrDefault(s => s.Device.Kind.IsTouch())
             ?? list.FirstOrDefault();
     }
@@ -102,6 +118,7 @@ public sealed record AppConfig
         return this with
         {
             ZoomSteps = ZoomSteps.Clamp(MinZoomSteps, MaxZoomSteps),
+            TabletZoomSteps = TabletZoomSteps.Clamp(MinZoomSteps, MaxZoomSteps),
             Theme = theme,
             Phone = legacyPhone?.Device ?? phone,
             PhoneScreen = legacyPhone?.Enabled ?? sanitizedScreens.Any(s => s.Enabled),

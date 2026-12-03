@@ -34,6 +34,14 @@ public sealed record ScreenConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? BaseWidth { get; init; }
 
+    [JsonPropertyName("behavior")]
+    [JsonConverter(typeof(LenientScreenBehaviorConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ScreenBehavior? Behavior { get; init; }
+
+    [JsonIgnore]
+    public ScreenBehavior EffectiveBehavior => Behavior ?? ScreenPlan.DefaultBehavior(Device.Kind);
+
     public ScreenResolution? Resolution =>
         FixedNativePixels && Device.Kind == DeviceKind.Phone && Orientation == ScreenOrientation.Portrait
             ? null
@@ -63,6 +71,12 @@ public sealed record ScreenConfig
             Orientation = nextOrientation,
             BaseWidth = null
         };
+    }
+
+    public ScreenConfig WithBehavior(ScreenBehavior behavior)
+    {
+        if (EffectiveBehavior == behavior) return this;
+        return this with { Behavior = behavior };
     }
 
     public static ScreenConfig LegacyPhone(PhoneChoice phone, bool enabled = true) => new()

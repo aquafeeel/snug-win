@@ -32,9 +32,10 @@ public sealed class MultiScreenSyncTests : IDisposable
     public void ForController_KeepsOnlyMatchingScreensWhileExemptingPersistentMain()
     {
         var touch = new ScreenWish("t", "Phone", PhoneChoice.Standard, ScreenOrientation.Portrait,
-            ScreenFit.Standard, ScreenBehavior.TouchScreen);
-        var computer = new ScreenWish("c", "Laptop", PhoneChoice.Standard, ScreenOrientation.Landscape,
-            ScreenFit.Standard, ScreenBehavior.Computer);
+            ScreenFit.Standard, ScreenBehavior.Touch);
+        var computerChoice = new PhoneChoice("Laptop", new PhoneScreenSpecData(1920, 1080), DeviceKind.Computer);
+        var computer = new ScreenWish("c", "Laptop", computerChoice, ScreenOrientation.Landscape,
+            ScreenFit.Standard, ScreenBehavior.Desktop);
         var mainTouch = touch with { Id = "m", IsMain = true };
 
         var forPhone = ScreenPlan.ForController([touch, computer], wantsTouch: true);
@@ -179,8 +180,8 @@ public sealed class MultiScreenSyncTests : IDisposable
 
         var wishes = ScreenPlan.Wishes(cfg, remote: true);
         Assert.Equal(2, wishes.Count);
-        Assert.Equal(ScreenBehavior.TouchScreen, wishes[0].Behavior);
-        Assert.Equal(ScreenBehavior.Computer, wishes[1].Behavior);
+        Assert.Equal(ScreenBehavior.Touch, wishes[0].Behavior);
+        Assert.Equal(ScreenBehavior.Desktop, wishes[1].Behavior);
         Assert.True(wishes[0].IsTouch);
         Assert.False(wishes[1].IsTouch);
     }
@@ -348,12 +349,21 @@ public sealed class MultiScreenSyncTests : IDisposable
         Assert.Null(desks.StateOf(idB)?.Placed);
         Assert.Equal(2, windows.ZoomDeltaTotal);
 
-        // Transfer exact same window from screen A to screen B without double-zooming
+        // Transfer exact same window from phone A (+2) to tablet B (default 0): shrinks back to 0 without losing original frame.
         desks.Pull(idB, winInfo);
         await desks.IdleAsync();
         Assert.Null(desks.StateOf(idA)?.Placed);
         Assert.Equal(key, desks.StateOf(idB)?.Placed?.Window.Key);
+        Assert.Equal(0, windows.ZoomDeltaTotal);
+        Assert.Equal(0, desks.StateOf(idB)?.Placed?.Zoom);
+
+        // Transfer back to phone A: reapplies phone's +2 zoom cleanly once.
+        desks.Pull(idA, winInfo);
+        await desks.IdleAsync();
+        Assert.Null(desks.StateOf(idB)?.Placed);
+        Assert.Equal(key, desks.StateOf(idA)?.Placed?.Window.Key);
         Assert.Equal(2, windows.ZoomDeltaTotal);
+        Assert.Equal(2, desks.StateOf(idA)?.Placed?.Zoom);
 
         await desks.ShutdownAsync();
         Assert.Empty(displays.ActiveFits);

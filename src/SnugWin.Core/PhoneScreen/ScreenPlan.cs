@@ -5,12 +5,6 @@ using SnugWin.Core.Remote;
 
 namespace SnugWin.Core.PhoneScreen;
 
-public enum ScreenBehavior
-{
-    TouchScreen,
-    Computer
-}
-
 public sealed record ScreenWish(
     string Id,
     string Name,
@@ -22,14 +16,20 @@ public sealed record ScreenWish(
     bool Prepared = false,
     bool StaysOnDismiss = false)
 {
-    public bool IsTouch => Behavior == ScreenBehavior.TouchScreen;
+    public bool IsTouch => Behavior == ScreenBehavior.Touch;
     public bool IsResident => IsMain || Prepared;
+    public ZoomGroup ZoomGroup => Device.Kind.ZoomGroup();
 }
 
 public static class ScreenPlan
 {
-    public static ScreenBehavior BehaviorOf(DeviceKind kind) =>
-        kind.IsTouch() ? ScreenBehavior.TouchScreen : ScreenBehavior.Computer;
+    public static ScreenBehavior DefaultBehavior(DeviceKind kind) =>
+        kind.IsTouch() ? ScreenBehavior.Touch : ScreenBehavior.Desktop;
+
+    public static ScreenBehavior BehaviorOf(DeviceKind kind) => DefaultBehavior(kind);
+
+    public static ScreenBehavior BehaviorOf(ScreenConfig screen) =>
+        screen.Behavior ?? DefaultBehavior(screen.Device.Kind);
 
     public static ScreenFit FitOf(ScreenConfig screen) =>
         screen is { FixedNativePixels: true, Device.Kind: DeviceKind.Phone, Orientation: ScreenOrientation.Portrait }
@@ -47,7 +47,7 @@ public static class ScreenPlan
     public static IReadOnlyList<ScreenWish> ForController(IReadOnlyList<ScreenWish> wishes, bool wantsTouch, bool remote = true)
     {
         if (!remote || wishes.Count == 0) return wishes;
-        return wishes.Where(w => w.IsResident || w.IsTouch == wantsTouch).ToList();
+        return wishes.Where(w => w.IsResident || w.Device.Kind.IsTouch() == wantsTouch).ToList();
     }
 
     public static IReadOnlyList<string> Withheld(
@@ -96,7 +96,7 @@ public static class ScreenPlan
                     s.Device,
                     s.Orientation,
                     FitOf(s),
-                    BehaviorOf(s.Device.Kind),
+                    BehaviorOf(s),
                     IsMain: isMain,
                     Prepared: prepared,
                     StaysOnDismiss: isResident && discovery == ScreenDiscovery.AtLaunch);
