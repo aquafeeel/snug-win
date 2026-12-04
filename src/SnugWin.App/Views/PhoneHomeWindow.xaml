@@ -58,8 +58,8 @@
                                 </Grid.ColumnDefinitions>
                                 <Image Grid.Column="0" Source="{Binding Icon}" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding AppName}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Subtitle}" FontSize="15" Foreground="{Binding SubtitleBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding AppName}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="15" Foreground="{Binding SubtitleBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -68,15 +68,26 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Visibility="{Binding NormalActionsVis}">
                                 <Button Style="{StaticResource FlatBtn}" Padding="0" Height="40" Margin="0,0,8,0"
+                                        Click="OnTogglePinApp" Tag="{Binding App}" ToolTip="{Binding PinToolTip}">
+                                    <Border Height="38" CornerRadius="19" Background="{Binding PinBackground}" Padding="12,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0" VerticalAlignment="Center"
+                                                  Data="M9.5,2 L14,6.5 L12.5,8 L11.5,7 L8.5,10 L9.5,12.5 L8.3,13.7 L5.8,11.2 L2.5,14.5 L1.5,13.5 L4.8,10.2 L2.3,7.7 L3.5,6.5 L6,7.5 L9,4.5 L8,3.5 Z"
+                                                  Stroke="{Binding PinIconBrush}" StrokeThickness="1.2" Fill="{Binding PinIconFill}"/>
+                                            <TextBlock Text="{Binding PinLabel}" FontSize="15" FontWeight="Medium" Foreground="{Binding PinForeground}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Button>
+                                <Button Style="{StaticResource FlatBtn}" Padding="0" Height="40" Margin="0,0,8,0"
                                         Click="OnNewWindow" Tag="{Binding App}" ToolTip="新建窗口">
-                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="14,0">
-                                        <TextBlock Text="新窗口" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center"/>
+                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="12,0">
+                                        <TextBlock Text="新窗口" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
                                     </Border>
                                 </Button>
                                 <Button Style="{StaticResource FlatBtn}" Padding="0" Height="40"
                                         Click="OnAskQuitApp" Tag="{Binding}" ToolTip="退出 App">
-                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="14,0">
-                                        <TextBlock Text="退出" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
+                                    <Border Height="38" CornerRadius="19" Background="{DynamicResource PhoneBg}" Padding="12,0">
+                                        <TextBlock Text="退出" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
                                     </Border>
                                 </Button>
                             </StackPanel>
@@ -209,6 +220,63 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+
+        <DataTemplate x:Key="AllAppIconTemplate">
+            <Button Style="{StaticResource FlatBtn}" IsEnabled="{Binding NotQuitting}" Click="OnOpenApp" Tag="{Binding App}" Margin="4,0,4,18">
+                <StackPanel HorizontalAlignment="Center">
+                    <Border CornerRadius="16" Background="{DynamicResource PhoneCardBg}" Width="68" Height="68" Padding="10">
+                        <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}"
+                               TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,8,0,4" MaxWidth="104"/>
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource PhoneSecondaryText}" Opacity="{Binding RunningDotOpacity}" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="LandscapeRunningRailItemTemplate">
+            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch"
+                    IsEnabled="{Binding NotQuitting}"
+                    Click="OnSelectLandscapeApp" Tag="{Binding}">
+                <Border Background="{Binding RailBackground}" CornerRadius="9" Padding="12,10" Margin="2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="38"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image Grid.Column="0" Source="{Binding Icon}" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AppName}" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PhoneTextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="13"
+                                       Foreground="{Binding SubtitleBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="LandscapeInstalledRailItemTemplate">
+            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch"
+                    IsEnabled="{Binding NotQuitting}"
+                    Click="OnSelectLandscapeAllApp" Tag="{Binding}">
+                <Border Background="{Binding RailBackground}" CornerRadius="9" Padding="12,10" Margin="2">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="38"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image Grid.Column="0" Source="{Binding Icon}" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PhoneTextPrimary}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="13" Visibility="{Binding SubtitleVis}"
+                                       Foreground="{DynamicResource PhoneSecondaryText}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Button>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid x:Name="PhoneRootGrid" Background="{DynamicResource PhoneBg}">
@@ -310,6 +378,11 @@
                                 <ContentControl x:Name="CurrentAppCardHost" ContentTemplate="{StaticResource AppCardTemplate}"/>
                             </StackPanel>
 
+                            <StackPanel x:Name="PinnedRunningSection" Visibility="Collapsed" Margin="0,0,0,20">
+                                <TextBlock Text="置顶" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,8"/>
+                                <ItemsControl x:Name="PinnedRunningList" ItemTemplate="{StaticResource AppCardTemplate}"/>
+                            </StackPanel>
+
                             <TextBlock x:Name="OtherAppsHeader" Text="其他 App" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,8" Visibility="Collapsed"/>
                             <ItemsControl x:Name="RunningList" ItemTemplate="{StaticResource AppCardTemplate}"/>
                         </StackPanel>
@@ -322,30 +395,14 @@
                                 <ColumnDefinition Width="1.25*"/>
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="6" VerticalAlignment="Top">
-                                <ItemsControl x:Name="LandscapeAppRail">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch"
-                                                    Click="OnSelectLandscapeApp" Tag="{Binding}">
-                                                <Border Background="{Binding RailBackground}" CornerRadius="9" Padding="12,10" Margin="2">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="38"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <Image Grid.Column="0" Source="{Binding Icon}" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding AppName}" FontSize="16" FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource PhoneTextPrimary}" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="{Binding Subtitle}" FontSize="13"
-                                                                       Foreground="{Binding SubtitleBrush}" TextTrimming="CharacterEllipsis"/>
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <StackPanel>
+                                    <TextBlock x:Name="LandscapeRunningPinnedHeader" Text="置顶" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource PhoneSecondaryText}" Margin="12,6,12,4" Visibility="Collapsed"/>
+                                    <ItemsControl x:Name="LandscapeRunningPinnedRail" ItemTemplate="{StaticResource LandscapeRunningRailItemTemplate}"/>
+                                    <TextBlock x:Name="LandscapeRunningOtherHeader" Text="其他 App" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource PhoneSecondaryText}" Margin="12,8,12,4" Visibility="Collapsed"/>
+                                    <ItemsControl x:Name="LandscapeAppRail" ItemTemplate="{StaticResource LandscapeRunningRailItemTemplate}"/>
+                                </StackPanel>
                             </Border>
                             <ContentControl x:Name="LandscapeSelectedCardHost" Grid.Column="2" ContentTemplate="{StaticResource AppCardTemplate}"/>
                         </Grid>
@@ -355,30 +412,51 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- ALL APPS TAB: Adaptive Multi-Column Icon Grid -->
+                    <!-- ALL APPS TAB: Portrait 4-Column Icon Grid / Landscape Two-Column View -->
                     <StackPanel x:Name="AllAppsPanel" Visibility="Collapsed">
                         <TextBlock x:Name="AllLoadingText" Text="正在读取" FontSize="18" Foreground="{DynamicResource PhoneSecondaryText}" HorizontalAlignment="Center" Margin="0,48,0,48" Visibility="Collapsed"/>
-                        <ItemsControl x:Name="AllAppsGrid">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid x:Name="AllAppsUniformGrid" Columns="4" Loaded="OnAllAppsUniformGridLoaded"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource FlatBtn}" IsEnabled="{Binding NotQuitting}" Click="OnOpenApp" Tag="{Binding App}" Margin="4,0,4,18">
-                                        <StackPanel HorizontalAlignment="Center">
-                                            <Border CornerRadius="16" Background="{DynamicResource PhoneCardBg}" Width="68" Height="68" Padding="10">
-                                                <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            </Border>
-                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}"
-                                                       TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,8,0,4" MaxWidth="104"/>
-                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource PhoneSecondaryText}" Opacity="{Binding RunningDotOpacity}" HorizontalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel x:Name="PortraitAllAppsView" Visibility="Visible">
+                            <StackPanel x:Name="PortraitAllPinnedSection" Visibility="Collapsed" Margin="0,0,0,16">
+                                <TextBlock Text="置顶" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,10"/>
+                                <ItemsControl x:Name="PinnedAllAppsGrid" ItemTemplate="{StaticResource AllAppIconTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBlock x:Name="PortraitAllOtherHeader" Text="其他 App" FontSize="15" FontWeight="Medium" Foreground="{DynamicResource PhoneSecondaryText}" Margin="4,0,0,10" Visibility="Collapsed"/>
+                            <ItemsControl x:Name="AllAppsGrid" ItemTemplate="{StaticResource AllAppIconTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                        <Grid x:Name="LandscapeAllAppsView" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0.9*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="1.25*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Background="{DynamicResource PhoneCardBg}" CornerRadius="12" Padding="6" VerticalAlignment="Top">
+                                <StackPanel>
+                                    <TextBlock x:Name="LandscapeAllPinnedHeader" Text="置顶" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource PhoneSecondaryText}" Margin="12,6,12,4" Visibility="Collapsed"/>
+                                    <ItemsControl x:Name="LandscapeAllPinnedRail" ItemTemplate="{StaticResource LandscapeInstalledRailItemTemplate}"/>
+                                    <TextBlock x:Name="LandscapeAllOtherHeader" Text="其他 App" FontSize="13" FontWeight="Medium"
+                                               Foreground="{DynamicResource PhoneSecondaryText}" Margin="12,8,12,4" Visibility="Collapsed"/>
+                                    <ItemsControl x:Name="LandscapeAllOtherRail" ItemTemplate="{StaticResource LandscapeInstalledRailItemTemplate}"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Grid.Column="2">
+                                <ContentControl x:Name="LandscapeAllSelectedCardHost" ContentTemplate="{StaticResource AppCardTemplate}"/>
+                                <TextBlock x:Name="LandscapeAllEmptyText" Text="没有正在运行的 App" FontSize="18"
+                                           Foreground="{DynamicResource PhoneSecondaryText}" HorizontalAlignment="Center" Margin="0,48,0,48" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

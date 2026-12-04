@@ -33,30 +33,49 @@ public partial class PhoneHomeWindow : Window
         public Visibility AskQuitVis { get; }
         public Visibility QuittingVis { get; }
         public Brush RailBackground { get; }
+        public bool Pinned { get; }
+        public string PinLabel { get; }
+        public string PinToolTip { get; }
+        public Brush PinBackground { get; }
+        public Brush PinForeground { get; }
+        public Brush PinIconBrush { get; }
+        public Brush PinIconFill { get; }
         public IReadOnlyList<WindowVm> Windows { get; }
 
         public RunningAppVm(
             RunningApp app,
             PhoneDeskState state,
             ImageSource icon,
+            bool pinned,
             bool askQuit,
             Func<WindowKey, bool> isAskClose,
-            Action onStateReady,
             bool isSelectedInRail = false)
         {
             App = app;
             Icon = icon;
+            Pinned = pinned;
+            var primaryBrush = ResolveThemeBrush("PhoneTextPrimary", Color.FromRgb(0x11, 0x18, 0x27));
+            var tintBrush = ResolveThemeBrush("PhoneTintBlue", Color.FromRgb(0x00, 0x7A, 0xFF));
+            var secondaryBrush = ResolveThemeBrush("PhoneSecondaryText", Color.FromRgb(0x6B, 0x72, 0x80));
+            var bgBrush = ResolveThemeBrush("PhoneBg", Color.FromRgb(0xF2, 0xF2, 0xF7));
+            var tintFillBrush = ResolveThemeBrush("PhoneTagOnBg", Color.FromArgb(0x18, 0x00, 0x7A, 0xFF));
+            var redBrush = ResolveThemeBrush("PhoneAlertRed", Color.FromRgb(0xDC, 0x26, 0x26));
+
+            PinLabel = pinned ? "已置顶" : "置顶";
+            PinToolTip = pinned ? "取消置顶" : "置顶";
+            PinBackground = pinned ? tintFillBrush : bgBrush;
+            PinForeground = pinned ? tintBrush : primaryBrush;
+            PinIconBrush = pinned ? tintBrush : secondaryBrush;
+            PinIconFill = pinned ? tintBrush : Brushes.Transparent;
+
             RailBackground = isSelectedInRail
-                ? ResolveThemeBrush("PhoneTagOnBg", Color.FromArgb(0x28, 0x00, 0x7A, 0xFF))
+                ? tintFillBrush
                 : Brushes.Transparent;
             bool quitting = state.Quitting.Contains(app.Pid);
             NotQuitting = !quitting;
             QuittingVis = quitting ? Visibility.Visible : Visibility.Collapsed;
             AskQuitVis = !quitting && askQuit ? Visibility.Visible : Visibility.Collapsed;
             NormalActionsVis = !quitting && !askQuit ? Visibility.Visible : Visibility.Collapsed;
-
-            var secondaryBrush = ResolveThemeBrush("PhoneSecondaryText", Color.FromRgb(0x6B, 0x72, 0x80));
-            var redBrush = ResolveThemeBrush("PhoneAlertRed", Color.FromRgb(0xDC, 0x26, 0x26));
 
             if (askQuit)
             {
@@ -150,6 +169,18 @@ public partial class PhoneHomeWindow : Window
         public string Name => App.Name;
     }
 
+    public sealed record LandscapeInstalledVm(
+        AppInfo App,
+        ImageSource Icon,
+        string Subtitle,
+        bool NotQuitting,
+        Brush RailBackground,
+        int? RunningPid)
+    {
+        public string Name => App.Name;
+        public Visibility SubtitleVis => string.IsNullOrEmpty(Subtitle) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public sealed record SearchAppRowVm(AppInfo App, ImageSource Icon, string Subtitle, bool NotQuitting)
     {
         public string Name => App.Name;
@@ -185,7 +216,6 @@ public partial class PhoneHomeWindow : Window
     private int? _confirmQuitPid;
     private WindowKey? _confirmCloseWindow;
     private int? _selectedLandscapePid;
-    private System.Windows.Controls.Primitives.UniformGrid? _allAppsUniformGrid;
     private (string App, int Pid)? _stalledQuit;
     private bool _lastListVisible = true;
     private DeskWorkKind? _lastWorkKind;
@@ -284,8 +314,6 @@ public partial class PhoneHomeWindow : Window
     private void UpdateResponsiveLayout()
     {
         bool landscape = IsLandscapeLayout;
-        if (_allAppsUniformGrid is not null)
-            _allAppsUniformGrid.Columns = landscape ? 6 : 4;
         if (landscape)
         {
             ResRowPreview.Height = new GridLength(1, GridUnitType.Star);
@@ -307,16 +335,8 @@ public partial class PhoneHomeWindow : Window
             TouchResolutionControls.Margin = new Thickness(0, 14, 0, 0);
         }
         _lastRunningSig = null;
+        _lastAllSig = null;
         RefreshRunningAndAll();
-    }
-
-    private void OnAllAppsUniformGridLoaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is System.Windows.Controls.Primitives.UniformGrid ug)
-        {
-            _allAppsUniformGrid = ug;
-            ug.Columns = IsLandscapeLayout ? 6 : 4;
-        }
     }
 
     private static Brush ResolveThemeBrush(string key, Color fallback)
@@ -369,7 +389,10 @@ public partial class PhoneHomeWindow : Window
             _lastListVisible = st.ListVisible;
             ClearConfirmations();
             if (st.ListVisible)
+            {
+                _selectedLandscapePid = null;
                 HomeScroll.ScrollToTop();
+            }
         }
 
         if (st.Work?.Kind != _lastWorkKind)
@@ -549,11 +572,20 @@ public partial class PhoneHomeWindow : Window
     private void RefreshRunningAndAll()
     {
         var st = _controller.GetScreenState(_screenId);
-        var running = _controller.RunningApps;
+        var running = _controller.GetRunningAppsForTouch(_screenId);
+        var pins = _controller.PinnedApps;
         bool landscape = IsLandscapeLayout;
 
-        string runningSig = BuildRunningSignature(running, st, _controller.CatalogLoaded, _confirmQuitPid, _confirmCloseWindow)
-                            + $"|{(landscape ? 'L' : 'P')}|{_selectedLandscapePid}";
+        int? selectedPid = running.Count == 0
+            ? null
+            : (_selectedLandscapePid is { } sp && running.Any(r => r.Pid == sp)
+                ? sp
+                : (st.Placed is { } pl && running.Any(r => r.Pid == pl.Window.Key.Pid)
+                    ? pl.Window.Key.Pid
+                    : running[0].Pid));
+
+        string runningSig = BuildRunningSignature(running, pins, st, _controller.CatalogLoaded, _confirmQuitPid, _confirmCloseWindow)
+                            + $"|{(landscape ? 'L' : 'P')}|{selectedPid}";
         if (!string.Equals(runningSig, _lastRunningSig, StringComparison.Ordinal))
         {
             _lastRunningSig = runningSig;
@@ -564,6 +596,9 @@ public partial class PhoneHomeWindow : Window
                 if (running.Count == 0)
                 {
                     LandscapeRunningView.Visibility = Visibility.Collapsed;
+                    LandscapeRunningPinnedRail.ItemsSource = null;
+                    LandscapeAppRail.ItemsSource = null;
+                    LandscapeSelectedCardHost.Content = null;
                     RunningEmptyText.Text = _controller.CatalogLoaded ? "没有正在运行的 App" : "正在读取";
                     RunningEmptyState.Visibility = Visibility.Visible;
                 }
@@ -572,19 +607,32 @@ public partial class PhoneHomeWindow : Window
                     RunningEmptyState.Visibility = Visibility.Collapsed;
                     LandscapeRunningView.Visibility = Visibility.Visible;
 
-                    var ordered = new List<RunningApp>();
-                    RunningApp? placedApp = st.Placed is { } pl ? BuildPlacedApp(pl.Window, running) : null;
-                    if (placedApp is not null) ordered.Add(placedApp);
-                    ordered.AddRange(running.Where(r => placedApp is null || r.Pid != placedApp.Pid));
+                    int selPid = selectedPid!.Value;
+                    _selectedLandscapePid = selPid;
 
-                    int selectedPid = _selectedLandscapePid is { } sp && ordered.Any(r => r.Pid == sp)
-                        ? sp
-                        : ordered[0].Pid;
-                    _selectedLandscapePid = selectedPid;
+                    var pinned = running.Where(r => _controller.IsPinned(r.App)).ToList();
+                    var rest = running.Where(r => !_controller.IsPinned(r.App)).ToList();
 
-                    var vms = ordered.Select(r => ToVm(r, st, isSelectedInRail: r.Pid == selectedPid)).ToList();
-                    LandscapeAppRail.ItemsSource = vms;
-                    LandscapeSelectedCardHost.Content = vms.FirstOrDefault(v => v.App.Pid == selectedPid) ?? vms[0];
+                    if (pinned.Count == 0)
+                    {
+                        LandscapeRunningPinnedHeader.Visibility = Visibility.Collapsed;
+                        LandscapeRunningPinnedRail.ItemsSource = null;
+                        LandscapeRunningOtherHeader.Visibility = Visibility.Collapsed;
+                        LandscapeAppRail.ItemsSource = rest.Select(r => ToVm(r, st, isSelectedInRail: r.Pid == selPid)).ToList();
+                    }
+                    else
+                    {
+                        LandscapeRunningPinnedHeader.Visibility = Visibility.Visible;
+                        LandscapeRunningPinnedRail.ItemsSource = pinned.Select(r => ToVm(r, st, isSelectedInRail: r.Pid == selPid)).ToList();
+                        LandscapeRunningOtherHeader.Visibility = rest.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                        LandscapeAppRail.ItemsSource = rest.Select(r => ToVm(r, st, isSelectedInRail: r.Pid == selPid)).ToList();
+                    }
+
+                    var selectedApp = running.FirstOrDefault(r => r.Pid == selPid) ?? running[0];
+                    var cardApp = st.Placed is { } placed && placed.Window.Key.Pid == selectedApp.Pid
+                        ? BuildPlacedApp(placed.Window, running)
+                        : selectedApp;
+                    LandscapeSelectedCardHost.Content = ToVm(cardApp, st);
                 }
             }
             else
@@ -597,65 +645,171 @@ public partial class PhoneHomeWindow : Window
                     var placedApp = BuildPlacedApp(placed.Window, running);
                     CurrentAppCardHost.Content = ToVm(placedApp, st);
                     CurrentAppSection.Visibility = Visibility.Visible;
-                    var others = running.Where(r => r.Pid != placed.Window.Key.Pid).ToList();
-                    OtherAppsHeader.Visibility = others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                    RunningList.ItemsSource = others.Select(r => ToVm(r, st)).ToList();
-                    RunningEmptyState.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
                     CurrentAppSection.Visibility = Visibility.Collapsed;
                     CurrentAppCardHost.Content = null;
+                }
+
+                // Placed app never duplicates into Pinned
+                var others = running.Where(r => st.Placed is null || r.Pid != st.Placed.Window.Key.Pid).ToList();
+                var pinned = others.Where(r => _controller.IsPinned(r.App)).ToList();
+                var rest = others.Where(r => !_controller.IsPinned(r.App)).ToList();
+
+                if (!_controller.CatalogLoaded)
+                {
+                    PinnedRunningSection.Visibility = Visibility.Collapsed;
+                    PinnedRunningList.ItemsSource = null;
                     OtherAppsHeader.Visibility = Visibility.Collapsed;
-                    RunningList.ItemsSource = running.Select(r => ToVm(r, st)).ToList();
-                    if (!_controller.CatalogLoaded)
-                    {
-                        RunningEmptyText.Text = "正在读取";
-                        RunningEmptyState.Visibility = Visibility.Visible;
-                    }
-                    else if (running.Count == 0)
-                    {
-                        RunningEmptyText.Text = "没有正在运行的 App";
-                        RunningEmptyState.Visibility = Visibility.Visible;
-                    }
-                    else
-                    {
-                        RunningEmptyState.Visibility = Visibility.Collapsed;
-                    }
+                    RunningList.ItemsSource = null;
+                    RunningEmptyText.Text = "正在读取";
+                    RunningEmptyState.Visibility = Visibility.Visible;
+                }
+                else if (others.Count == 0)
+                {
+                    PinnedRunningSection.Visibility = Visibility.Collapsed;
+                    PinnedRunningList.ItemsSource = null;
+                    OtherAppsHeader.Visibility = Visibility.Collapsed;
+                    RunningList.ItemsSource = null;
+                    RunningEmptyText.Text = "没有正在运行的 App";
+                    RunningEmptyState.Visibility = st.Placed is null ? Visibility.Visible : Visibility.Collapsed;
+                }
+                else if (st.Placed is not null || pinned.Count > 0)
+                {
+                    RunningEmptyState.Visibility = Visibility.Collapsed;
+                    PinnedRunningSection.Visibility = pinned.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    PinnedRunningList.ItemsSource = pinned.Count > 0 ? pinned.Select(r => ToVm(r, st)).ToList() : null;
+                    OtherAppsHeader.Visibility = rest.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    RunningList.ItemsSource = rest.Count > 0 ? rest.Select(r => ToVm(r, st)).ToList() : null;
+                }
+                else
+                {
+                    RunningEmptyState.Visibility = Visibility.Collapsed;
+                    PinnedRunningSection.Visibility = Visibility.Collapsed;
+                    PinnedRunningList.ItemsSource = null;
+                    OtherAppsHeader.Visibility = Visibility.Collapsed;
+                    RunningList.ItemsSource = others.Select(r => ToVm(r, st)).ToList();
                 }
             }
         }
 
-        // All tab (4-column icon grid)
+        // All tab (Portrait 4-col grid / Landscape two-column left rail)
         var installed = _controller.InstalledApps;
-        string allSig = BuildAllSignature(installed, running, st.Quitting);
+        string allSig = BuildAllSignature(installed, running, pins, st, _controller.CatalogLoaded, _confirmQuitPid, _confirmCloseWindow)
+                        + $"|{(landscape ? 'L' : 'P')}|{selectedPid}";
         if (!string.Equals(allSig, _lastAllSig, StringComparison.Ordinal))
         {
             _lastAllSig = allSig;
             if (installed.Count == 0)
             {
                 AllLoadingText.Visibility = Visibility.Visible;
+                PortraitAllAppsView.Visibility = Visibility.Collapsed;
+                LandscapeAllAppsView.Visibility = Visibility.Collapsed;
+                PinnedAllAppsGrid.ItemsSource = null;
                 AllAppsGrid.ItemsSource = null;
+                LandscapeAllPinnedRail.ItemsSource = null;
+                LandscapeAllOtherRail.ItemsSource = null;
+                LandscapeAllSelectedCardHost.Content = null;
             }
             else
             {
                 AllLoadingText.Visibility = Visibility.Collapsed;
+                var split = AppList.SplitPinned(installed, pins);
                 var runningById = running
                     .GroupBy(r => r.App.AppId, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(g => g.Key, g => g.First().Pid, StringComparer.OrdinalIgnoreCase);
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-                AllAppsGrid.ItemsSource = installed.Select(a =>
+                if (landscape)
                 {
-                    bool hasPid = runningById.TryGetValue(a.AppId, out int pid);
-                    bool quitting = hasPid && st.Quitting.Contains(pid);
-                    return new AllAppVm(a, _controller.Icons.GetIcon(a, hasPid ? pid : null), !quitting, hasPid ? 1.0 : 0.0);
-                }).ToList();
+                    PortraitAllAppsView.Visibility = Visibility.Collapsed;
+                    LandscapeAllAppsView.Visibility = Visibility.Visible;
+
+                    var tintFillBrush = ResolveThemeBrush("PhoneTagOnBg", Color.FromArgb(0x18, 0x00, 0x7A, 0xFF));
+                    LandscapeInstalledVm ToRailItem(AppInfo a)
+                    {
+                        bool hasRun = runningById.TryGetValue(a.AppId, out var r);
+                        bool quitting = hasRun && st.Quitting.Contains(r!.Pid);
+                        string sub = hasRun
+                            ? (r!.Windows.Count == 0 ? "运行中 · 没有窗口" : $"运行中 · {r.Windows.Count} 个窗口")
+                            : string.Empty;
+                        bool chosen = hasRun && selectedPid is { } sp && r!.Pid == sp;
+                        return new LandscapeInstalledVm(
+                            a,
+                            _controller.Icons.GetIcon(a, hasRun ? r!.Pid : null),
+                            sub,
+                            !quitting,
+                            chosen ? tintFillBrush : Brushes.Transparent,
+                            hasRun ? r!.Pid : null);
+                    }
+
+                    if (split.Pinned.Count == 0)
+                    {
+                        LandscapeAllPinnedHeader.Visibility = Visibility.Collapsed;
+                        LandscapeAllPinnedRail.ItemsSource = null;
+                        LandscapeAllOtherHeader.Visibility = Visibility.Collapsed;
+                        LandscapeAllOtherRail.ItemsSource = split.Others.Select(ToRailItem).ToList();
+                    }
+                    else
+                    {
+                        LandscapeAllPinnedHeader.Visibility = Visibility.Visible;
+                        LandscapeAllPinnedRail.ItemsSource = split.Pinned.Select(ToRailItem).ToList();
+                        LandscapeAllOtherHeader.Visibility = split.Others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                        LandscapeAllOtherRail.ItemsSource = split.Others.Select(ToRailItem).ToList();
+                    }
+
+                    if (selectedPid is { } selPid && running.FirstOrDefault(r => r.Pid == selPid) is { } selApp)
+                    {
+                        var cardApp = st.Placed is { } placed && placed.Window.Key.Pid == selApp.Pid
+                            ? BuildPlacedApp(placed.Window, running)
+                            : selApp;
+                        LandscapeAllSelectedCardHost.Content = ToVm(cardApp, st);
+                        LandscapeAllSelectedCardHost.Visibility = Visibility.Visible;
+                        LandscapeAllEmptyText.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        LandscapeAllSelectedCardHost.Content = null;
+                        LandscapeAllSelectedCardHost.Visibility = Visibility.Collapsed;
+                        LandscapeAllEmptyText.Visibility = _controller.CatalogLoaded ? Visibility.Visible : Visibility.Collapsed;
+                    }
+                }
+                else
+                {
+                    LandscapeAllAppsView.Visibility = Visibility.Collapsed;
+                    PortraitAllAppsView.Visibility = Visibility.Visible;
+
+                    AllAppVm ToTile(AppInfo a)
+                    {
+                        bool hasRun = runningById.TryGetValue(a.AppId, out var r);
+                        bool quitting = hasRun && st.Quitting.Contains(r!.Pid);
+                        return new AllAppVm(a, _controller.Icons.GetIcon(a, hasRun ? r!.Pid : null), !quitting, hasRun ? 1.0 : 0.0);
+                    }
+
+                    if (split.Pinned.Count == 0)
+                    {
+                        PortraitAllPinnedSection.Visibility = Visibility.Collapsed;
+                        PinnedAllAppsGrid.ItemsSource = null;
+                        PortraitAllOtherHeader.Visibility = Visibility.Collapsed;
+                        AllAppsGrid.ItemsSource = split.Others.Select(ToTile).ToList();
+                    }
+                    else
+                    {
+                        PortraitAllPinnedSection.Visibility = Visibility.Visible;
+                        PinnedAllAppsGrid.ItemsSource = split.Pinned.Select(ToTile).ToList();
+                        PortraitAllOtherHeader.Visibility = split.Others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                        AllAppsGrid.ItemsSource = split.Others.Count > 0
+                            ? split.Others.Select(ToTile).ToList()
+                            : null;
+                    }
+                }
             }
         }
     }
 
     private static string BuildRunningSignature(
         IReadOnlyList<RunningApp> running,
+        IReadOnlyList<string> pins,
         PhoneDeskState st,
         bool loaded,
         int? confirmQuitPid,
@@ -663,6 +817,7 @@ public partial class PhoneHomeWindow : Window
     {
         var sb = new System.Text.StringBuilder(256);
         sb.Append(loaded ? '1' : '0').Append('|');
+        sb.Append(string.Join(",", pins)).Append('|');
         sb.Append(st.Placed?.Window.Key.ToString() ?? "-").Append('|').Append(st.Placed?.Zoom ?? 0).Append('|');
         sb.Append(confirmQuitPid?.ToString() ?? "-").Append('|').Append(confirmClose?.ToString() ?? "-").Append('|');
         foreach (int q in st.Quitting.OrderBy(x => x)) sb.Append('Q').Append(q).Append(',');
@@ -682,15 +837,34 @@ public partial class PhoneHomeWindow : Window
     private static string BuildAllSignature(
         IReadOnlyList<AppInfo> installed,
         IReadOnlyList<RunningApp> running,
-        IReadOnlySet<int> quitting)
+        IReadOnlyList<string> pins,
+        PhoneDeskState st,
+        bool loaded,
+        int? confirmQuitPid,
+        WindowKey? confirmClose)
     {
         var sb = new System.Text.StringBuilder(256);
+        sb.Append(loaded ? '1' : '0').Append('|');
         sb.Append(installed.Count).Append('|');
+        sb.Append(string.Join(",", pins)).Append('|');
+        sb.Append(st.Placed?.Window.Key.ToString() ?? "-").Append('|').Append(st.Placed?.Zoom ?? 0).Append('|');
+        sb.Append(confirmQuitPid?.ToString() ?? "-").Append('|').Append(confirmClose?.ToString() ?? "-").Append('|');
+        foreach (int q in st.Quitting.OrderBy(x => x)) sb.Append('Q').Append(q).Append(',');
+        sb.Append('|');
+        foreach (var c in st.Closing.OrderBy(x => x.Handle)) sb.Append('C').Append(c).Append(',');
+        sb.Append('|');
         if (installed.Count > 0)
             sb.Append(installed[0].AppId).Append('|').Append(installed[^1].AppId).Append('|');
-        foreach (var r in running.OrderBy(x => x.App.AppId, StringComparer.OrdinalIgnoreCase))
-            sb.Append(r.App.AppId).Append(':').Append(quitting.Contains(r.Pid) ? 'Q' : 'R').Append(';');
+        foreach (var r in running)
+        {
+            sb.Append(r.Pid).Append(':').Append(r.App.AppId).Append(':').Append(quittingFlag(st, r.Pid)).Append('[');
+            foreach (var w in r.Windows)
+                sb.Append(w.Key).Append(':').Append(w.Title).Append(':').Append(w.Minimized ? '1' : '0').Append(';');
+            sb.Append("];");
+        }
         return sb.ToString();
+
+        static char quittingFlag(PhoneDeskState s, int pid) => s.Quitting.Contains(pid) ? 'Q' : 'R';
     }
 
     private static RunningApp BuildPlacedApp(WindowInfo placedWindow, IReadOnlyList<RunningApp> running)
@@ -711,9 +885,9 @@ public partial class PhoneHomeWindow : Window
             ra,
             st,
             _controller.Icons.GetIcon(ra.App, ra.Pid),
+            _controller.IsPinned(ra.App),
             _confirmQuitPid == ra.Pid,
             k => _confirmCloseWindow == k,
-            SyncState,
             isSelectedInRail);
 
     private void OnSelectLandscapeApp(object sender, RoutedEventArgs e)
@@ -723,7 +897,29 @@ public partial class PhoneHomeWindow : Window
             ClearConfirmations();
             _selectedLandscapePid = vm.App.Pid;
             _lastRunningSig = null;
+            _lastAllSig = null;
             RefreshRunningAndAll();
+        }
+    }
+
+    private void OnSelectLandscapeAllApp(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: LandscapeInstalledVm vm }) return;
+        ClearConfirmations();
+        if (vm.RunningPid is { } pid)
+        {
+            _selectedLandscapePid = pid;
+            _lastRunningSig = null;
+            _lastAllSig = null;
+            RefreshRunningAndAll();
+        }
+        else if (_previewMode)
+        {
+            ShowPreviewReadOnlyNotice();
+        }
+        else
+        {
+            _controller.OpenApp(vm.App, _screenId);
         }
     }
 
@@ -732,7 +928,7 @@ public partial class PhoneHomeWindow : Window
         string q = SearchInputBox.Text.Trim();
         ClearSearchBtn.Visibility = string.IsNullOrEmpty(SearchInputBox.Text) ? Visibility.Collapsed : Visibility.Visible;
 
-        var running = _controller.RunningApps;
+        var running = _controller.GetRunningAppsForTouch(_screenId);
         var installed = _controller.InstalledApps;
         var st = _controller.GetScreenState(_screenId);
 
@@ -1186,6 +1382,15 @@ public partial class PhoneHomeWindow : Window
         {
             ClearConfirmations();
             _controller.PullWindow(w, _screenId);
+        }
+    }
+
+    private void OnTogglePinApp(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { Tag: RunningApp ra })
+        {
+            ClearConfirmations();
+            _controller.SetPinned(ra.App, !_controller.IsPinned(ra.App));
         }
     }
 

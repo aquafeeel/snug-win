@@ -41,12 +41,14 @@ public sealed class AppController : ILogSink
     private readonly DispatcherTimer _tickTimer;
     private readonly List<string> _recentLogs = new();
     private readonly object _logGate = new();
+    private readonly AppCatalogState _catalog;
+    private readonly AppActivityWatch _activityWatch;
+    private readonly HashSet<string> _wantedTouchScreens = new(StringComparer.OrdinalIgnoreCase);
 
     private AppConfig _config;
     private DateTimeOffset _lastVerifyAt = DateTimeOffset.MinValue;
     private DateTimeOffset _lastCatalogRefresh = DateTimeOffset.MinValue;
     private IReadOnlyList<AppInfo> _installedApps = Array.Empty<AppInfo>();
-    private IReadOnlyList<RunningApp> _runningApps = Array.Empty<RunningApp>();
     private IReadOnlyList<string> _launchOnlyRemotes = Array.Empty<string>();
     private IReadOnlyList<string> _perConnectionRemotes = Array.Empty<string>();
     private RemoteIdentity? _screensUnseenBy;
@@ -58,8 +60,7 @@ public sealed class AppController : ILogSink
     private int _autoRestartInFlight;
     private string? _lastAutoMatchedController;
     private bool _catalogLoaded;
-    private bool _reorderRunningApps = true;
-    private bool _wasAnyListShowing;
+    private string? _previewScreenId;
     private readonly Dictionary<string, PhoneHomeWindow> _screenHomeWindows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HomeBarWindow> _screenHomeBars = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ComputerTabWindow> _computerTabs = new(StringComparer.OrdinalIgnoreCase);
@@ -136,7 +137,14 @@ public sealed class AppController : ILogSink
     public bool CanReenterPhoneScreen => (_session.InEpisode || ManualOverride) && _desks.HasAnyDismissedTouch;
     public AppThemeMode ThemeMode => _config.Theme;
     public bool IsEffectiveDarkTheme => ResolveIsDarkTheme(_config.Theme);
-    public IReadOnlyList<RunningApp> RunningApps => _runningApps;
+    public IReadOnlyList<RunningApp> RunningApps => _catalog.Running;
+    public IReadOnlyList<RunningApp> GetRunningAppsForTouch(string? screenId) =>
+        _catalog.RunningFor(LibraryOwner.Touch(screenId ?? PrimaryTouchScreenId));
+    public IReadOnlyList<RunningApp> GetRunningAppsForDesktop(string screenId) =>
+        _catalog.RunningFor(LibraryOwner.Desktop(screenId));
+    public IReadOnlyList<string> PinnedApps => _config.PinnedApps;
+    public bool IsPinned(AppInfo app) => _config.IsPinned(app.AppId);
+    public bool IsPinned(string? appId) => _config.IsPinned(appId);
     public IReadOnlyList<AppInfo> InstalledApps => _installedApps;
     public IReadOnlyDictionary<WindowKey, WindowSpot> WindowSpots => _windowSpots;
     public ScreenDiscovery ActiveOwnerDiscovery => _session.Owner?.ScreenDiscovery ?? ScreenDiscovery.Anytime;
@@ -173,6 +181,13 @@ public sealed class AppController : ILogSink
         _apps = new AppService(_windows);
         _touchHook = new TouchHookService();
         WindowService.SetExcludedProcesses(_remotes.AllProcessNames);
+        _catalog = new AppCatalogState(
+            _config.PinnedApps,
+            _remotes.AllProcessNames.Append("SnugWin.App.exe").ToArray());
+        _activityWatch = new AppActivityWatch(
+            pid => _catalog.RecordActivated(pid),
+            pid => _catalog.RecordTerminated(pid));
+        _windows.WindowFocused += pid => _activityWatch.NotifyActivated(pid);
         _touchHook.SetNormalizers(_remotes.NormalizerFactories);
         _touchHook.SetActiveSource(0);
         _touchHook.SetCrossDeskSourceIndex(_remotes.SourceIndexFor(CrossDeskRemote.Identity, manualOverride: false));
@@ -204,10 +219,12 @@ public sealed class AppController : ILogSink
     public async void Start()
     {
         Log.Info($"SnugWin 启动（权限：{(IsElevated ? "管理员" : "普通用户")}，驱动管道：{(IsDriverPipeAvailable ? "就绪" : "未检测到")}）");
+        _activityWatch.Start();
         await _displays.CleanupOrphansAsync();
         _ = Task.Run(() =>
         {
-            var scanned = AppService.ScanInstalledApps();
+            var excluded = _remotes.AllProcessNames.Append("SnugWin.App.exe").ToArray();
+            var scanned = AppList.Sorted(AppService.ScanInstalledApps(), excluded);
             Icons.Preload(scanned);
             _dispatcher.BeginInvoke(() =>
             {
@@ -434,7 +451,8 @@ public sealed class AppController : ILogSink
 
     private bool ShouldRefreshRunningApps(DateTimeOffset now, bool watching) =>
         watching && (now - _lastCatalogRefresh).TotalSeconds >= 1.5 && (
-            _desks.Wishes.Any(w =>
+            _previewHomeWindow is { IsVisible: true }
+            || _desks.Wishes.Any(w =>
                 _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready } dst
                 && (dst.ListVisible || dst.Placed is null)
                 && dst.Work is null)
@@ -444,6 +462,7 @@ public sealed class AppController : ILogSink
 
     private async Task RefreshRunningAppsAsync()
     {
+        int gen = _catalog.Generation;
         var deskDisplays = new List<(uint Id, string Name, RectD Bounds)>();
         foreach (var wish in _desks.Wishes)
         {
@@ -456,12 +475,14 @@ public sealed class AppController : ILogSink
         bool needSpots = _computerLibraries.Values.Any(lib => lib.IsLibraryOpen)
                          || _desks.Wishes.Any(w => _desks.StateOf(w.Id) is { Behavior: ScreenBehavior.Desktop, ScreenPhase: PhoneScreenPhase.Ready });
 
-        var (fresh, spots, labels) = await Task.Run(() =>
+        var (fresh, frontToBack, spots, labels) = await Task.Run(() =>
         {
             var list = _apps.GetRunningApps();
+            var zEntries = WindowService.GetOnScreenWindowZOrder();
+            var handles = zEntries.Select(x => x.Handle).ToList();
             Icons.Preload(list);
             if (!needSpots)
-                return (list, new Dictionary<WindowKey, WindowSpot>(), new Dictionary<uint, string>());
+                return (list, handles, new Dictionary<WindowKey, WindowSpot>(), new Dictionary<uint, string>());
 
             var monitors = DisplayConfigService.GetActiveMonitors();
             var displayList = new List<(uint Id, RectD Bounds)>();
@@ -481,7 +502,7 @@ public sealed class AppController : ILogSink
                 labelMap[id] = mon.IsPrimary ? "位于内建屏幕" : (string.IsNullOrWhiteSpace(mon.FriendlyName) ? "其他位置" : $"位于「{mon.FriendlyName}」");
             }
 
-            var visibleFrames = WindowService.GetOnScreenWindowZOrder()
+            var visibleFrames = zEntries
                 .GroupBy(x => x.Handle)
                 .ToDictionary(g => g.Key, g => g.First().Frame);
 
@@ -502,13 +523,14 @@ public sealed class AppController : ILogSink
                 }
             }
 
-            return (list, spotMap, labelMap);
+            return (list, handles, spotMap, labelMap);
         });
-        bool reorder = _reorderRunningApps;
-        _reorderRunningApps = false;
-        var next = reorder ? fresh : AppList.KeepingOrder(_runningApps, fresh);
-        bool changed = !RunningAppsEqual(_runningApps, next);
-        _runningApps = next;
+        if (_shuttingDown) return;
+
+        var (applied, changed) = _catalog.ApplyRefresh(fresh, frontToBack, gen);
+        if (!applied)
+            return;
+
         if (needSpots)
         {
             _windowSpots = spots;
@@ -524,22 +546,6 @@ public sealed class AppController : ILogSink
             UiStateChanged?.Invoke();
     }
 
-    private static bool RunningAppsEqual(IReadOnlyList<RunningApp> a, IReadOnlyList<RunningApp> b)
-    {
-        if (a.Count != b.Count) return false;
-        for (int i = 0; i < a.Count; i++)
-        {
-            if (a[i].Pid != b[i].Pid || !string.Equals(a[i].App.AppId, b[i].App.AppId, StringComparison.OrdinalIgnoreCase))
-                return false;
-            if (a[i].Windows.Count != b[i].Windows.Count) return false;
-            for (int j = 0; j < a[i].Windows.Count; j++)
-            {
-                if (a[i].Windows[j] != b[i].Windows[j]) return false;
-            }
-        }
-        return true;
-    }
-
     private void OnDesksStateChanged()
     {
         _dispatcher.BeginInvoke(() =>
@@ -548,9 +554,11 @@ public sealed class AppController : ILogSink
             {
                 _screenshots.Dismiss();
                 _screenshotScreenId = null;
-                _catalogLoaded = false;
-                _reorderRunningApps = true;
-                _runningApps = Array.Empty<RunningApp>();
+                if (_previewHomeWindow is not { IsVisible: true })
+                {
+                    _catalogLoaded = false;
+                    _catalog.Reset();
+                }
             }
             else if (_desks.Wishes.Any(w => w.IsTouch && _desks.StateOf(w.Id) is { ScreenPhase: PhoneScreenPhase.Ready } dst && (dst.ListVisible || dst.Placed is null)))
             {
@@ -578,13 +586,11 @@ public sealed class AppController : ILogSink
     {
         _dispatcher.BeginInvoke(() =>
         {
-            if (gone is DeskGone.App appGone)
-                _runningApps = _runningApps.Where(a => a.Pid != appGone.Pid).ToList();
-            else if (gone is DeskGone.Window winGone)
-                _runningApps = _runningApps
-                    .Select(a => a with { Windows = a.Windows.Where(w => w.Key != winGone.Key).ToList() })
-                    .Where(a => a.Windows.Count > 0)
-                    .ToList();
+            _catalog.Forget(gone);
+            foreach (var lib in _computerLibraries.Values)
+            {
+                if (lib.IsLibraryOpen) lib.SyncState();
+            }
             UiStateChanged?.Invoke();
         });
     }
@@ -721,7 +727,10 @@ public sealed class AppController : ILogSink
         SyncReentryWindow();
         var overlay = _screenshots.Overlay;
         var activeTouchIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool anyListShowing = false;
+        var currentShowingTouch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool anyNewlyWanted = false;
+        if (_previewHomeWindow is { IsVisible: true } && !string.IsNullOrEmpty(_previewScreenId))
+            currentShowingTouch.Add(_previewScreenId);
         bool anyChanged = forceSyncUi
                           || !Equals(overlay, _lastSyncedOverlay)
                           || _config.Screenshot != _lastSyncedScreenshotSetting;
@@ -738,7 +747,12 @@ public sealed class AppController : ILogSink
                                 || !_lastSyncedScreenBounds.TryGetValue(wish.Id, out var prevB) || !Equals(bounds, prevB);
 
             bool showList = st.ListVisible || st.Placed is null || st.Work?.Kind == DeskWorkKind.Switching;
-            if (showList) anyListShowing = true;
+            if (showList)
+            {
+                currentShowingTouch.Add(wish.Id);
+                if (_catalog.Want(LibraryOwner.Touch(wish.Id)))
+                    anyNewlyWanted = true;
+            }
             if (!stateChanged) continue;
 
             _lastSyncedScreenStates[wish.Id] = st;
@@ -806,11 +820,17 @@ public sealed class AppController : ILogSink
             _previewHomeWindow = null;
         }
 
-        if (anyListShowing != _wasAnyListShowing)
+        foreach (string prevId in _wantedTouchScreens)
         {
-            _wasAnyListShowing = anyListShowing;
-            if (anyListShowing) _reorderRunningApps = true;
+            if (!currentShowingTouch.Contains(prevId))
+                _catalog.Release(LibraryOwner.Touch(prevId));
         }
+        _wantedTouchScreens.Clear();
+        foreach (string id in currentShowingTouch)
+            _wantedTouchScreens.Add(id);
+
+        if (anyNewlyWanted)
+            _ = RefreshRunningAppsAsync();
 
         _lastSyncedOverlay = overlay;
         _lastSyncedScreenshotSetting = _config.Screenshot;
@@ -861,6 +881,7 @@ public sealed class AppController : ILogSink
 
         foreach (string staleId in _computerTabs.Keys.Where(k => !activeComputerIds.Contains(k)).ToList())
         {
+            _catalog.Release(LibraryOwner.Desktop(staleId));
             if (_computerLibraries.Remove(staleId, out var deadLib))
             {
                 deadLib.DismissOverlay("screen-retired");
@@ -883,6 +904,8 @@ public sealed class AppController : ILogSink
     {
         if (!_computerTabs.TryGetValue(screenId, out var tab)) return;
         bool isOpen = _computerLibraries.TryGetValue(screenId, out var lib) && lib.IsLibraryOpen;
+        if (!isOpen)
+            _catalog.Release(LibraryOwner.Desktop(screenId));
         var st = GetScreenState(screenId);
         tab.UpdateVisual(isOpen, st.Work, st.Notice);
     }
@@ -905,6 +928,7 @@ public sealed class AppController : ILogSink
 
         double dpiScale = ComputeDisplayScale(displayId, workArea);
         tab.ShowAtLeftEdge(workArea, dpiScale);
+        _catalog.Want(LibraryOwner.Desktop(screenId));
         _ = RefreshRunningAppsAsync();
         lib.ShowOverlay(workArea, tab.LastPhysicalBounds, dpiScale);
     }
@@ -1574,11 +1598,38 @@ public sealed class AppController : ILogSink
             return;
         }
 
+        if (_previewScreenId is { } prevPreviewId
+            && !string.Equals(prevPreviewId, targetScreen.Id, StringComparison.OrdinalIgnoreCase)
+            && !(_desks.StateOf(prevPreviewId) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready } prevSt
+                 && (prevSt.ListVisible || prevSt.Placed is null || prevSt.Work?.Kind == DeskWorkKind.Switching)))
+        {
+            _wantedTouchScreens.Remove(prevPreviewId);
+            _catalog.Release(LibraryOwner.Touch(prevPreviewId));
+        }
+
+        _previewScreenId = targetScreen.Id;
+        _catalog.Want(LibraryOwner.Touch(targetScreen.Id));
+        _wantedTouchScreens.Add(targetScreen.Id);
         _ = RefreshRunningAppsAsync();
         if (_previewHomeWindow is null || !_previewHomeWindow.IsLoaded)
         {
             _previewHomeWindow = new PhoneHomeWindow(this, previewMode: true, screenId: targetScreen.Id, kind: targetScreen.Device.Kind);
-            _previewHomeWindow.Closed += (_, _) => _previewHomeWindow = null;
+            _previewHomeWindow.Closed += (_, _) =>
+            {
+                string? closedId = _previewScreenId;
+                _previewHomeWindow = null;
+                _previewScreenId = null;
+                if (!string.IsNullOrEmpty(closedId))
+                {
+                    bool stillWantedOnRealScreen = _desks.StateOf(closedId) is { Behavior: ScreenBehavior.Touch, ScreenPhase: PhoneScreenPhase.Ready } dst
+                        && (dst.ListVisible || dst.Placed is null || dst.Work?.Kind == DeskWorkKind.Switching);
+                    if (!stillWantedOnRealScreen)
+                    {
+                        _wantedTouchScreens.Remove(closedId);
+                        _catalog.Release(LibraryOwner.Touch(closedId));
+                    }
+                }
+            };
         }
         else
         {
@@ -1621,10 +1672,26 @@ public sealed class AppController : ILogSink
     public void OpenComputerApp(string screenId, AppInfo app) =>
         _desks.Open(screenId, app);
 
+    public void SetPinned(AppInfo app, bool on)
+    {
+        var next = _config.SetPinned(app.AppId, on);
+        if (ReferenceEquals(next, _config))
+            return;
+        _config = next;
+        _configStore.Save(_config);
+        Log.Info($"{(on ? "置顶" : "取消置顶")}「{app.Name}」（{app.AppId}）");
+        _catalog.SetPins(_config.PinnedApps);
+        foreach (var lib in _computerLibraries.Values)
+        {
+            if (lib.IsLibraryOpen) lib.SyncState();
+        }
+        UiStateChanged?.Invoke();
+    }
+
     public void OpenApp(AppInfo app, string? screenId = null)
     {
         string target = screenId ?? PrimaryTouchScreenId;
-        switch (AppList.ActionFor(app, _runningApps))
+        switch (AppList.ActionFor(app, _catalog.Running))
         {
             case AppAction.Pull p:
                 _desks.Pull(target, p.Window);
@@ -1796,6 +1863,7 @@ public sealed class AppController : ILogSink
         }
         try { pending?.Cancel(); } catch (ObjectDisposedException) { }
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _activityWatch.Dispose();
         _touchHook.Dispose();
         await _desks.ShutdownAsync();
         await _displays.CleanupOrphansAsync();

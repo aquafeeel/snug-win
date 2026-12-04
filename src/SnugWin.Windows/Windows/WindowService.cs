@@ -28,6 +28,8 @@ public sealed class WindowService : IWindowControl
     private static readonly object ExclusionGate = new();
     private static string[] _excludedProcessPatterns = DefaultExcludedProcesses;
 
+    public event Action<int>? WindowFocused;
+
     public Task<bool> ExistsAsync(WindowKey window)
     {
         var hwnd = (IntPtr)window.Handle;
@@ -155,6 +157,10 @@ public sealed class WindowService : IWindowControl
             if (attachedTarget) Win32.AttachThreadInput(curThread, targetThread, false);
             if (attachedFg) Win32.AttachThreadInput(curThread, fgThread, false);
         }
+        if (window.Pid > 0 && window.Pid != Environment.ProcessId)
+        {
+            try { WindowFocused?.Invoke(window.Pid); } catch { }
+        }
         return Task.CompletedTask;
     }
 
@@ -259,6 +265,11 @@ public sealed class WindowService : IWindowControl
             Log.Info($"恢复窗口 {key}：{now.Short} -> {saved.Short}（实际 {got?.Short ?? "?"}）");
         }
     }
+
+    public IReadOnlyList<ulong> FrontToBack() => FrontToBackWindowHandles();
+
+    public static IReadOnlyList<ulong> FrontToBackWindowHandles() =>
+        GetOnScreenWindowZOrder().Select(x => x.Handle).ToList();
 
     public static IReadOnlyList<(ulong Handle, RectD Frame)> GetOnScreenWindowZOrder()
     {

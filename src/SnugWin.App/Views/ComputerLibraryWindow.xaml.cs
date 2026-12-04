@@ -30,6 +30,11 @@ public partial class ComputerLibraryWindow : Window
         public RowKind Kind { get; init; }
         public WindowInfo? Window { get; init; }
         public AppInfo? App { get; init; }
+        public AppInfo PinTargetApp { get; init; } = null!;
+        public bool IsPinned { get; init; }
+        public string PinMenuHeader => IsPinned
+            ? $"取消置顶「{PinTargetApp.Name}」"
+            : $"置顶「{PinTargetApp.Name}」";
         public ImageSource Icon { get; init; } = null!;
         public string Title { get; init; } = string.Empty;
         public string Subtitle { get; init; } = string.Empty;
@@ -41,9 +46,12 @@ public partial class ComputerLibraryWindow : Window
         public bool Enabled { get; init; } = true;
     }
 
-    public sealed record AllAppGridVm(AppInfo App, ImageSource Icon, double RunningDotOpacity)
+    public sealed record AllAppGridVm(AppInfo App, ImageSource Icon, double RunningDotOpacity, bool IsPinned)
     {
         public string Name => App.Name;
+        public string PinMenuHeader => IsPinned
+            ? $"取消置顶「{App.Name}」"
+            : $"置顶「{App.Name}」";
     }
 
     private readonly AppController _controller;
@@ -52,6 +60,7 @@ public partial class ComputerLibraryWindow : Window
     private bool _isOpen;
     private bool _showAllTab;
     private bool _closeWhenDone;
+    private bool _contextMenuOpen;
     private LibraryRowVm? _firstSearchHit;
 
     public bool IsLibraryOpen => _isOpen;
@@ -99,6 +108,7 @@ public partial class ComputerLibraryWindow : Window
     public void DismissOverlay(string reason)
     {
         _closeWhenDone = false;
+        _contextMenuOpen = false;
         if (!_isOpen) return;
         _isOpen = false;
         if (_controller.GetScreenState(_screenId).Notice is not null)
@@ -141,13 +151,13 @@ public partial class ComputerLibraryWindow : Window
         if (!searching && _showAllTab)
         {
             GroupedPanel.Visibility = Visibility.Collapsed;
-            AllAppsGrid.Visibility = Visibility.Visible;
+            AllAppsPanel.Visibility = Visibility.Visible;
             _firstSearchHit = null;
             PopulateAllApps();
         }
         else
         {
-            AllAppsGrid.Visibility = Visibility.Collapsed;
+            AllAppsPanel.Visibility = Visibility.Collapsed;
             GroupedPanel.Visibility = Visibility.Visible;
             PopulateGroups(st, query, searching);
         }
@@ -156,10 +166,16 @@ public partial class ComputerLibraryWindow : Window
     private void PopulateGroups(PhoneDeskState st, string query, bool searching)
     {
         uint displayId = st.DisplayId ?? 0;
-        var running = _controller.RunningApps;
+        var running = _controller.GetRunningAppsForDesktop(_screenId);
         var installed = _controller.InstalledApps;
         var spots = _controller.WindowSpots;
         var groups = ComputerList.Groups(displayId, query, running, installed, spots);
+
+        AppInfo ResolveWindowApp(WindowInfo w) =>
+            running.FirstOrDefault(r => r.Pid == w.Key.Pid)?.App
+            ?? running.FirstOrDefault(r => !string.IsNullOrEmpty(w.AppId)
+                && string.Equals(r.App.AppId, w.AppId, StringComparison.OrdinalIgnoreCase))?.App
+            ?? new AppInfo(w.AppId ?? w.AppName, w.AppName, null);
 
         var accentBg = ResolveBrush("AccentSoftBg", Color.FromArgb(0x20, 0x25, 0x63, 0xEB));
         var accentFg = ResolveBrush("AccentSoftText", Color.FromRgb(0x1D, 0x4E, 0xD8));
@@ -170,15 +186,24 @@ public partial class ComputerLibraryWindow : Window
         var hereRows = new List<LibraryRowVm>(groups.Here.Count);
         foreach (var w in groups.Here)
         {
-            bool enabled = !st.Quitting.Contains(w.Key.Pid) && !st.Closing.Contains(w.Key);
+            bool quitting = st.Quitting.Contains(w.Key.Pid);
+            bool closing = st.Closing.Contains(w.Key);
+            bool enabled = !quitting && !closing;
             bool highlighted = searching && first is null && enabled;
+            var app = ResolveWindowApp(w);
+            bool pinned = _controller.IsPinned(app);
+            spots.TryGetValue(w.Key, out var spot);
+            bool fullScreen = ComputerList.LocationOf(w, spot, displayId) is ComputerLocation.Here { FullScreen: true };
+            string? status = quitting ? "正在退出" : (closing ? "正在关闭" : null);
             var vm = new LibraryRowVm
             {
                 Kind = RowKind.Focus,
                 Window = w,
+                PinTargetApp = app,
+                IsPinned = pinned,
                 Icon = _controller.Icons.GetIcon(w),
                 Title = string.IsNullOrEmpty(w.Title) ? w.AppName : w.Title,
-                Subtitle = string.Equals(w.Title, w.AppName, StringComparison.OrdinalIgnoreCase) ? string.Empty : w.AppName,
+                Subtitle = ComputerList.WindowSubtitle(w.AppName, pinned, fullScreen ? "全屏" : null, status),
                 ActionLabel = "切换",
                 ActionBrush = highlighted ? accentFg : secondaryFg,
                 RowBackground = highlighted ? accentBg : Brushes.Transparent,
@@ -192,8 +217,12 @@ public partial class ComputerLibraryWindow : Window
         var elsewhereRows = new List<LibraryRowVm>(groups.Elsewhere.Count);
         foreach (var w in groups.Elsewhere)
         {
-            bool enabled = !st.Quitting.Contains(w.Key.Pid) && !st.Closing.Contains(w.Key);
+            bool quitting = st.Quitting.Contains(w.Key.Pid);
+            bool closing = st.Closing.Contains(w.Key);
+            bool enabled = !quitting && !closing;
             bool highlighted = searching && first is null && enabled;
+            var app = ResolveWindowApp(w);
+            bool pinned = _controller.IsPinned(app);
             spots.TryGetValue(w.Key, out var spot);
             var loc = ComputerList.LocationOf(w, spot, displayId);
             string locLabel = loc switch
@@ -202,17 +231,17 @@ public partial class ComputerLibraryWindow : Window
                 ComputerLocation.Shown s => _controller.GetDisplayLabel(s.DisplayId),
                 _ => "其他位置"
             };
-            string subtitle = string.IsNullOrEmpty(w.Title) || string.Equals(w.Title, w.AppName, StringComparison.OrdinalIgnoreCase)
-                ? locLabel
-                : $"{w.AppName} · {locLabel}";
+            string? status = quitting ? "正在退出" : (closing ? "正在关闭" : null);
 
             var vm = new LibraryRowVm
             {
                 Kind = RowKind.Pull,
                 Window = w,
+                PinTargetApp = app,
+                IsPinned = pinned,
                 Icon = _controller.Icons.GetIcon(w),
                 Title = string.IsNullOrEmpty(w.Title) ? w.AppName : w.Title,
-                Subtitle = subtitle,
+                Subtitle = ComputerList.WindowSubtitle(w.AppName, pinned, locLabel, status),
                 ActionLabel = "移到此屏幕",
                 ActionBrush = highlighted ? accentFg : secondaryFg,
                 RowBackground = highlighted ? accentBg : Brushes.Transparent,
@@ -225,16 +254,24 @@ public partial class ComputerLibraryWindow : Window
         var windowlessRows = new List<LibraryRowVm>(groups.Windowless.Count);
         foreach (var app in groups.Windowless)
         {
-            bool highlighted = searching && first is null;
+            bool quitting = running.Any(r =>
+                string.Equals(r.App.AppId, app.AppId, StringComparison.OrdinalIgnoreCase) && st.Quitting.Contains(r.Pid));
+            bool enabled = !quitting;
+            bool highlighted = searching && first is null && enabled;
+            bool pinned = _controller.IsPinned(app);
             var vm = new LibraryRowVm
             {
                 Kind = RowKind.Open,
                 App = app,
+                PinTargetApp = app,
+                IsPinned = pinned,
                 Icon = _controller.Icons.GetIcon(app),
                 Title = app.Name,
+                Subtitle = ComputerList.AppSubtitle(pinned, quitting),
                 ActionLabel = "打开",
                 ActionBrush = highlighted ? accentFg : secondaryFg,
-                RowBackground = highlighted ? accentBg : Brushes.Transparent
+                RowBackground = highlighted ? accentBg : Brushes.Transparent,
+                Enabled = enabled
             };
             if (highlighted) first = vm;
             windowlessRows.Add(vm);
@@ -244,12 +281,16 @@ public partial class ComputerLibraryWindow : Window
         foreach (var app in groups.Unopened)
         {
             bool highlighted = searching && first is null;
+            bool pinned = _controller.IsPinned(app);
             var vm = new LibraryRowVm
             {
                 Kind = RowKind.Open,
                 App = app,
+                PinTargetApp = app,
+                IsPinned = pinned,
                 Icon = _controller.Icons.GetIcon(app),
                 Title = app.Name,
+                Subtitle = ComputerList.AppSubtitle(pinned, quitting: false),
                 ActionLabel = "打开",
                 ActionBrush = highlighted ? accentFg : secondaryFg,
                 RowBackground = highlighted ? accentBg : Brushes.Transparent
@@ -282,9 +323,29 @@ public partial class ComputerLibraryWindow : Window
             _controller.RunningApps.Select(r => r.App.AppId),
             StringComparer.OrdinalIgnoreCase);
 
-        AllAppsGrid.ItemsSource = _controller.InstalledApps
-            .Select(a => new AllAppGridVm(a, _controller.Icons.GetIcon(a), runningIds.Contains(a.AppId) ? 1.0 : 0.0))
-            .ToList();
+        var split = AppList.SplitPinned(_controller.InstalledApps, _controller.PinnedApps);
+        AllAppGridVm ToTile(AppInfo a, bool pinned) =>
+            new(a, _controller.Icons.GetIcon(a), runningIds.Contains(a.AppId) ? 1.0 : 0.0, pinned);
+
+        if (split.Pinned.Count == 0)
+        {
+            AllPinnedSection.Visibility = Visibility.Collapsed;
+            AllPinnedAppsGrid.ItemsSource = null;
+            AllOthersHeader.Visibility = Visibility.Collapsed;
+            AllOthersSection.Visibility = Visibility.Visible;
+            AllAppsGrid.ItemsSource = split.Others.Select(a => ToTile(a, pinned: false)).ToList();
+        }
+        else
+        {
+            AllPinnedSection.Visibility = Visibility.Visible;
+            AllPinnedAppsGrid.ItemsSource = split.Pinned.Select(a => ToTile(a, pinned: true)).ToList();
+            bool hasOthers = split.Others.Count > 0;
+            AllOthersSection.Visibility = hasOthers ? Visibility.Visible : Visibility.Collapsed;
+            AllOthersHeader.Visibility = hasOthers ? Visibility.Visible : Visibility.Collapsed;
+            AllAppsGrid.ItemsSource = hasOthers
+                ? split.Others.Select(a => ToTile(a, pinned: false)).ToList()
+                : null;
+        }
     }
 
     private void UpdateBanner(PhoneDeskState st)
@@ -427,6 +488,27 @@ public partial class ComputerLibraryWindow : Window
             _showAllTab ? "TextPrimary" : "TextSecondary");
     }
 
+    private void OnPinContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+    {
+        _contextMenuOpen = true;
+    }
+
+    private void OnPinMenuOpened(object sender, RoutedEventArgs e)
+    {
+        _contextMenuOpen = true;
+    }
+
+    private void OnPinMenuClosed(object sender, RoutedEventArgs e)
+    {
+        _contextMenuOpen = false;
+    }
+
+    private void OnPinMenuItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem { Tag: AppInfo app })
+            _controller.SetPinned(app, !_controller.IsPinned(app));
+    }
+
     private void OnSearchChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => SyncState();
     private void OnClearSearch(object sender, RoutedEventArgs e) => SearchBox.Text = string.Empty;
     private void OnDismissBanner(object sender, RoutedEventArgs e) => _controller.DismissNotice(_screenId);
@@ -454,7 +536,7 @@ public partial class ComputerLibraryWindow : Window
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        if (!_isOpen || _closeWhenDone) return;
+        if (!_isOpen || _closeWhenDone || _contextMenuOpen) return;
         if (_controller.GetScreenState(_screenId).Work is not null)
             _closeWhenDone = true;
         else

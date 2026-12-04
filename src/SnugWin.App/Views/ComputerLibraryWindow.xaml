@@ -80,7 +80,14 @@
         </Style>
 
         <DataTemplate x:Key="LibraryRowTemplate">
-            <Grid Margin="0,1">
+            <Grid Margin="0,1" Background="Transparent"
+                  ContextMenuService.ShowOnDisabled="True"
+                  ContextMenuOpening="OnPinContextMenuOpening">
+                <Grid.ContextMenu>
+                    <ContextMenu Opened="OnPinMenuOpened" Closed="OnPinMenuClosed">
+                        <MenuItem Header="{Binding PinMenuHeader}" Click="OnPinMenuItemClick" Tag="{Binding PinTargetApp}"/>
+                    </ContextMenu>
+                </Grid.ContextMenu>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -113,6 +120,30 @@
                         Margin="4,0,2,0" VerticalAlignment="Center"
                         Click="OnRestoreRowClick" Tag="{Binding}"/>
             </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="AllAppGridItemTemplate">
+            <Button Style="{StaticResource LibRowBtn}" Padding="4,8"
+                    ContextMenuService.ShowOnDisabled="True"
+                    ContextMenuOpening="OnPinContextMenuOpening"
+                    Click="OnAllAppClick" Tag="{Binding App}">
+                <Button.ContextMenu>
+                    <ContextMenu Opened="OnPinMenuOpened" Closed="OnPinMenuClosed">
+                        <MenuItem Header="{Binding PinMenuHeader}" Click="OnPinMenuItemClick" Tag="{Binding App}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <StackPanel HorizontalAlignment="Center">
+                    <Image Source="{Binding Icon}" Width="34" Height="34"
+                           HorizontalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="{Binding Name}" FontSize="11"
+                               Foreground="{DynamicResource TextPrimary}"
+                               TextTrimming="CharacterEllipsis" MaxWidth="64"
+                               HorizontalAlignment="Center" Margin="0,4,0,2"/>
+                    <Ellipse Width="4" Height="4" Fill="{DynamicResource AccentSoftText}"
+                             HorizontalAlignment="Center" Opacity="{Binding RunningDotOpacity}"/>
+                </StackPanel>
+            </Button>
         </DataTemplate>
     </Window.Resources>
 
@@ -253,31 +284,30 @@
                     </StackPanel>
 
                     <!-- All Apps Grid -->
-                    <ItemsControl x:Name="AllAppsGrid" Visibility="Collapsed">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="4"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource LibRowBtn}" Padding="4,8"
-                                        Click="OnAllAppClick" Tag="{Binding App}">
-                                    <StackPanel HorizontalAlignment="Center">
-                                        <Image Source="{Binding Icon}" Width="34" Height="34"
-                                               HorizontalAlignment="Center"
-                                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                                        <TextBlock Text="{Binding Name}" FontSize="11"
-                                                   Foreground="{DynamicResource TextPrimary}"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="64"
-                                                   HorizontalAlignment="Center" Margin="0,4,0,2"/>
-                                        <Ellipse Width="4" Height="4" Fill="{DynamicResource AccentSoftText}"
-                                                 HorizontalAlignment="Center" Opacity="{Binding RunningDotOpacity}"/>
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <StackPanel x:Name="AllAppsPanel" Visibility="Collapsed">
+                        <StackPanel x:Name="AllPinnedSection" Visibility="Collapsed" Margin="0,0,0,10">
+                            <TextBlock Text="置顶" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" Margin="6,0,0,4"/>
+                            <ItemsControl x:Name="AllPinnedAppsGrid" ItemTemplate="{StaticResource AllAppGridItemTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel x:Name="AllOthersSection">
+                            <TextBlock x:Name="AllOthersHeader" Text="其他 App" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" Margin="6,0,0,4" Visibility="Collapsed"/>
+                            <ItemsControl x:Name="AllAppsGrid" ItemTemplate="{StaticResource AllAppGridItemTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="4"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
                 </Grid>
             </ScrollViewer>
             <!-- Bottom Desktop Zoom Hint -->

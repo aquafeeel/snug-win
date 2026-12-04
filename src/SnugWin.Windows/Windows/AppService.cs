@@ -199,10 +199,9 @@ public sealed class AppService : IAppControl
     public IReadOnlyList<RunningApp> GetRunningApps()
     {
         var allWindows = WindowService.EnumerateStandardWindows(pidFilter: null, includeMinimized: true);
-        var zOrder = WindowService.GetOnScreenWindowZOrder().Select(x => x.Handle).ToList();
-        var byApp = allWindows.GroupBy(w => w.AppId ?? w.Key.Pid.ToString(), StringComparer.OrdinalIgnoreCase);
+        var byPid = allWindows.GroupBy(w => w.Key.Pid);
         var list = new List<RunningApp>();
-        foreach (var grp in byApp)
+        foreach (var grp in byPid)
         {
             var first = grp.First();
             string? path = Win32.GetProcessImagePath(first.Key.Pid);
@@ -212,7 +211,7 @@ public sealed class AppService : IAppControl
                 path);
             list.Add(new RunningApp(appInfo, first.Key.Pid, grp.ToList()));
         }
-        return AppList.Ordered(list, zOrder);
+        return list;
     }
 
     public static IReadOnlyList<AppInfo> ScanInstalledApps()
