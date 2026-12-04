@@ -23,7 +23,9 @@ public sealed class ComprehensiveStateTests
 
         var ordered = AppList.Ordered(
             [new RunningApp(appA, 1, [wA1, wA2]), new RunningApp(appB, 2, [wB1])],
-            frontToBackHandles: [0x30, 0x20, 0x10]);
+            pins: Array.Empty<string>(),
+            recent: Array.Empty<int>(),
+            frontToBack: [0x30, 0x20, 0x10]);
 
         Assert.Equal("b.exe", ordered[0].App.AppId);
         Assert.Equal(0x20UL, ordered[1].Windows[0].Key.Handle);

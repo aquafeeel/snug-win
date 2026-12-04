@@ -18,61 +18,126 @@ public abstract record AppAction
 }
 
 /// <summary>
-/// Port of SnugCore AppList: ordering running apps by Z-order, keeping order while list is visible,
-/// grouping installed apps A-Z/#, searching by pinyin/initials, and choosing Pull vs Open.
+/// Port of SnugCore AppList: ordering running apps by pinned status, recent activation, and Z-order,
+/// splitting installed apps into pinned/others, keeping order while visible, grouping A-Z/#,
+/// searching by pinyin/initials, and choosing Pull vs Open.
 /// </summary>
 public static class AppList
 {
     public static IReadOnlyList<RunningApp> Ordered(
         IReadOnlyList<RunningApp> apps,
-        IReadOnlyList<ulong> frontToBackHandles)
+        IReadOnlyList<string> pins,
+        IReadOnlyList<int> recent,
+        IReadOnlyList<ulong> frontToBack,
+        IReadOnlyCollection<string>? excluding = null)
     {
-        var rank = new Dictionary<ulong, int>(frontToBackHandles.Count);
-        for (int i = 0; i < frontToBackHandles.Count; i++)
-            rank.TryAdd(frontToBackHandles[i], i);
+        var windowRank = new Dictionary<ulong, int>(frontToBack.Count);
+        for (int i = 0; i < frontToBack.Count; i++)
+            windowRank.TryAdd(frontToBack[i], i);
 
-        int Position(WindowInfo w) => rank.TryGetValue(w.Key.Handle, out int pos) ? pos : int.MaxValue;
-
-        var withSortedWindows = apps.Select(app =>
+        var pinRank = new Dictionary<string, int>(pins.Count, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < pins.Count; i++)
         {
+            string? raw = pins[i];
+            if (!string.IsNullOrWhiteSpace(raw))
+                pinRank.TryAdd(raw.Trim(), i);
+        }
+
+        var recentRank = new Dictionary<int, int>(recent.Count);
+        for (int i = 0; i < recent.Count; i++)
+            recentRank.TryAdd(recent[i], i);
+
+        int Position(WindowInfo w) => windowRank.TryGetValue(w.Key.Handle, out int pos) ? pos : int.MaxValue;
+
+        var listed = new List<RunningApp>(apps.Count);
+        foreach (var app in apps)
+        {
+            if (IsExcluded(app.App.AppId, excluding))
+                continue;
+
             var sortedWins = app.Windows
                 .Select((w, idx) => (Window: w, Pos: Position(w), Index: idx))
                 .OrderBy(x => x.Pos)
                 .ThenBy(x => x.Index)
                 .Select(x => x.Window)
                 .ToList();
-            return app with { Windows = sortedWins };
-        });
+            listed.Add(app with { Windows = sortedWins });
+        }
 
-        return withSortedWindows
-            .Select((a, idx) => (App: a, Pos: a.Windows.Count > 0 ? Position(a.Windows[0]) : int.MaxValue, Index: idx))
-            .OrderBy(x => x.Pos)
+        return listed
+            .Select((a, idx) =>
+            {
+                int pinPos = 0;
+                bool isPinned = !string.IsNullOrWhiteSpace(a.App.AppId)
+                                && pinRank.TryGetValue(a.App.AppId.Trim(), out pinPos);
+                bool isRecent = recentRank.TryGetValue(a.Pid, out int recPos);
+                int topWindowPos = a.Windows.Count > 0 ? Position(a.Windows[0]) : int.MaxValue;
+                return (
+                    App: a,
+                    PinGroup: isPinned ? 0 : 1,
+                    PinRank: isPinned ? pinPos : 0,
+                    UsageGroup: isRecent ? 0 : 1,
+                    UsageRank: isRecent ? recPos : topWindowPos,
+                    Index: idx);
+            })
+            .OrderBy(x => x.PinGroup)
+            .ThenBy(x => x.PinRank)
+            .ThenBy(x => x.UsageGroup)
+            .ThenBy(x => x.UsageRank)
             .ThenBy(x => x.Index)
             .Select(x => x.App)
             .ToList();
+    }
+
+    public static (IReadOnlyList<AppInfo> Pinned, IReadOnlyList<AppInfo> Others) SplitPinned(
+        IReadOnlyList<AppInfo> installed,
+        IReadOnlyList<string> pins)
+    {
+        if (pins.Count == 0 || installed.Count == 0)
+            return (Array.Empty<AppInfo>(), installed);
+
+        var byId = new Dictionary<string, AppInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var app in installed)
+            byId.TryAdd(app.AppId, app);
+
+        var seenPins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pinned = new List<AppInfo>();
+        foreach (string rawPin in pins)
+        {
+            if (string.IsNullOrWhiteSpace(rawPin)) continue;
+            string pin = rawPin.Trim();
+            if (!seenPins.Add(pin)) continue;
+            if (byId.TryGetValue(pin, out var found))
+                pinned.Add(found);
+        }
+
+        if (pinned.Count == 0)
+            return (Array.Empty<AppInfo>(), installed);
+
+        var others = installed.Where(a => !seenPins.Contains(a.AppId)).ToList();
+        return (pinned, others);
     }
 
     public static IReadOnlyList<RunningApp> KeepingOrder(
         IReadOnlyList<RunningApp> shown,
         IReadOnlyList<RunningApp> fresh)
     {
-        var latestByKey = new Dictionary<string, RunningApp>(StringComparer.OrdinalIgnoreCase);
+        var latestByPid = new Dictionary<int, RunningApp>(fresh.Count);
         foreach (var app in fresh)
-            latestByKey.TryAdd(IdentityKey(app), app);
+            latestByPid.TryAdd(app.Pid, app);
 
-        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var known = new HashSet<int>();
         var kept = new List<RunningApp>();
         foreach (var old in shown)
         {
-            string key = IdentityKey(old);
-            if (!latestByKey.TryGetValue(key, out var updated)) continue;
-            known.Add(key);
+            if (!latestByPid.TryGetValue(old.Pid, out var updated)) continue;
+            known.Add(old.Pid);
             kept.Add(updated with { Windows = KeepingWindowOrder(old.Windows, updated.Windows) });
         }
 
         foreach (var item in fresh)
         {
-            if (!known.Contains(IdentityKey(item)))
+            if (!known.Contains(item.Pid))
                 kept.Add(item);
         }
         return kept;
@@ -104,14 +169,37 @@ public static class AppList
         return result;
     }
 
-    public static IReadOnlyList<AppInfo> Sorted(IEnumerable<AppInfo> apps)
+    public static IReadOnlyList<AppInfo> Sorted(
+        IEnumerable<AppInfo> apps,
+        IReadOnlyCollection<string>? excluding = null)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         return apps
-            .Where(a => seen.Add(a.AppId))
+            .Where(a => !IsExcluded(a.AppId, excluding) && seen.Add(a.AppId))
             .OrderBy(a => PinyinSearch.SortKey(a.Name), StringComparer.OrdinalIgnoreCase)
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    internal static bool IsExcluded(string? appId, IReadOnlyCollection<string>? excluding)
+    {
+        if (string.IsNullOrWhiteSpace(appId) || excluding is null || excluding.Count == 0)
+            return false;
+        foreach (string rawPattern in excluding)
+        {
+            string pattern = rawPattern?.Trim() ?? string.Empty;
+            if (pattern.Length == 0) continue;
+            if (pattern.EndsWith('*'))
+            {
+                if (appId.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            else if (string.Equals(appId, pattern, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static IReadOnlyList<LetterGroup> GroupedByLetter(IReadOnlyList<AppInfo> sortedApps)
@@ -168,11 +256,14 @@ public static class AppList
 
     public static AppAction ActionFor(AppInfo app, IReadOnlyList<RunningApp> running)
     {
-        var match = running.FirstOrDefault(r => string.Equals(r.App.AppId, app.AppId, StringComparison.OrdinalIgnoreCase));
-        if (match is { Windows.Count: > 0 })
-            return new AppAction.Pull(match.Windows[0]);
+        foreach (var entry in running)
+        {
+            if (string.Equals(entry.App.AppId, app.AppId, StringComparison.OrdinalIgnoreCase)
+                && entry.Windows.Count > 0)
+            {
+                return new AppAction.Pull(entry.Windows[0]);
+            }
+        }
         return new AppAction.Open(app);
     }
-
-    private static string IdentityKey(RunningApp app) => app.App.AppId;
 }

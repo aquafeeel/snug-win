@@ -55,6 +55,25 @@ public sealed record AppConfig
     public bool Welcomed { get; init; } = false;
     public string? LastVersion { get; init; }
 
+    private IReadOnlyList<string> _pinnedApps = Array.Empty<string>();
+
+    [JsonIgnore]
+    public IReadOnlyList<string> PinnedApps
+    {
+        get => _pinnedApps;
+        init => _pinnedApps = NormalizePinnedApps(value);
+    }
+
+    [JsonPropertyName("pinnedApps")]
+    [JsonConverter(typeof(LenientPinnedAppsConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public IReadOnlyList<string>? PinnedAppsSerialized
+    {
+        get => _pinnedApps.Count == 0 ? null : _pinnedApps;
+        init => _pinnedApps = NormalizePinnedApps(value);
+    }
+
     public IReadOnlyList<ScreenConfig> EffectiveScreens()
     {
         if (Screens is not null)
@@ -123,8 +142,61 @@ public sealed record AppConfig
             Phone = legacyPhone?.Device ?? phone,
             PhoneScreen = legacyPhone?.Enabled ?? sanitizedScreens.Any(s => s.Enabled),
             Screens = sanitizedScreens,
-            MainScreen = mainScreen
+            MainScreen = mainScreen,
+            PinnedApps = NormalizePinnedApps(PinnedApps)
         };
+    }
+
+    public bool IsPinned(string? appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId) || _pinnedApps.Count == 0)
+            return false;
+        string target = appId.Trim();
+        foreach (string pinned in _pinnedApps)
+        {
+            if (string.Equals(pinned, target, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public AppConfig SetPinned(string appId, bool on)
+    {
+        if (string.IsNullOrWhiteSpace(appId))
+            return this;
+        string trimmed = appId.Trim();
+        if (on)
+        {
+            if (IsPinned(trimmed))
+                return this;
+            var next = new string[_pinnedApps.Count + 1];
+            for (int i = 0; i < _pinnedApps.Count; i++)
+                next[i] = _pinnedApps[i];
+            next[_pinnedApps.Count] = trimmed;
+            return this with { PinnedApps = next };
+        }
+
+        if (!IsPinned(trimmed))
+            return this;
+        var remaining = _pinnedApps
+            .Where(id => !string.Equals(id, trimmed, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        return this with { PinnedApps = remaining };
+    }
+
+    internal static IReadOnlyList<string> NormalizePinnedApps(IEnumerable<string>? raw)
+    {
+        if (raw is null) return Array.Empty<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        foreach (string? item in raw)
+        {
+            if (string.IsNullOrWhiteSpace(item)) continue;
+            string trimmed = item.Trim();
+            if (seen.Add(trimmed))
+                list.Add(trimmed);
+        }
+        return list.Count == 0 ? Array.Empty<string>() : list.ToArray();
     }
 
     private IReadOnlyList<ScreenConfig> SanitizeScreens(PhoneChoice phone)
@@ -202,5 +274,50 @@ public sealed record AppConfig
         {
             return new AppConfig();
         }
+    }
+}
+
+// Malformed or legacy non-array pinnedApps values must not quarantine the whole configuration.
+internal sealed class LenientPinnedAppsConverter : JsonConverter<IReadOnlyList<string>?>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return Array.Empty<string>();
+        }
+
+        var items = new List<string>();
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndArray)
+                return AppConfig.NormalizePinnedApps(items);
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                string? val = reader.GetString();
+                if (!string.IsNullOrWhiteSpace(val))
+                    items.Add(val);
+            }
+            else
+            {
+                reader.Skip();
+            }
+        }
+        return AppConfig.NormalizePinnedApps(items);
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string>? value, JsonSerializerOptions options)
+    {
+        if (value is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+        writer.WriteStartArray();
+        foreach (string item in value)
+            writer.WriteStringValue(item);
+        writer.WriteEndArray();
     }
 }

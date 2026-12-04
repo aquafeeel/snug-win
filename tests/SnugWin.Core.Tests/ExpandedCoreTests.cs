@@ -148,7 +148,9 @@ public sealed class ExpandedCoreTests
 
         var ordered = AppList.Ordered(
             [new RunningApp(edge, 1, [w1, w2]), new RunningApp(wx, 2, [w3])],
-            [21, 12, 11]);
+            pins: Array.Empty<string>(),
+            recent: Array.Empty<int>(),
+            frontToBack: [21, 12, 11]);
         Assert.Equal("Weixin.exe", ordered[0].App.AppId);
         Assert.Equal(12UL, ordered[1].Windows[0].Key.Handle);
 

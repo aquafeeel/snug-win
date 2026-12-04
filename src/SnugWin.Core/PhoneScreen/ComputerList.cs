@@ -39,8 +39,8 @@ public abstract record ComputerAppAction
 }
 
 /// <summary>
-/// Pure grouping and click-action logic for the computer-screen App Library
-/// (1:1 port of upstream Snug v2.9.0 ComputerList.swift).
+/// Pure grouping, subtitle formatting, and click-action logic for the computer-screen App Library
+/// (running is pre-ordered by pinned status + recent activation and frozen while the overlay stays open).
 /// </summary>
 public static class ComputerList
 {
@@ -113,9 +113,10 @@ public static class ComputerList
         IReadOnlyList<RunningApp> running,
         IReadOnlyDictionary<WindowKey, WindowSpot> spots)
     {
-        var match = running.FirstOrDefault(r =>
-            string.Equals(r.App.AppId, app.AppId, StringComparison.OrdinalIgnoreCase));
-        var windows = match?.Windows ?? Array.Empty<WindowInfo>();
+        var windows = running
+            .Where(r => string.Equals(r.App.AppId, app.AppId, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(r => r.Windows)
+            .ToList();
 
         var here = windows.FirstOrDefault(w =>
         {
@@ -130,4 +131,17 @@ public static class ComputerList
 
         return new ComputerAppAction.Open(app);
     }
+
+    public static string WindowSubtitle(string appName, bool pinned, string? detail = null, string? status = null)
+    {
+        if (!string.IsNullOrEmpty(status)) return status;
+        var parts = new List<string>(3);
+        if (!string.IsNullOrEmpty(appName)) parts.Add(appName);
+        if (pinned) parts.Add("已置顶");
+        if (!string.IsNullOrEmpty(detail)) parts.Add(detail);
+        return string.Join(" · ", parts);
+    }
+
+    public static string AppSubtitle(bool pinned, bool quitting) =>
+        quitting ? "正在退出" : (pinned ? "已置顶" : string.Empty);
 }
