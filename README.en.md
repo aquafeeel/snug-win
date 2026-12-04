@@ -27,14 +27,15 @@ Display and input enhancements for remote Windows PCs<br>A dedicated virtual scr
 
 | Date | Announcement |
 | :--- | :--- |
+| **2026‑12‑04** | 📌 **App Library recent-use sorting & pinning**: system-wide foreground activation tracking keeps Running apps ordered by most recently used (`Alt+Tab`), frozen while open so taps never miss; Touch mode adds a **Pin / Pinned** pill on app cards and Desktop mode adds right-click pinning with shared `pinnedApps` config. See [Touch Mode](#-touch-mode) and [Desktop Mode](#-desktop-mode-no-black-bars-larger-text). |
 | **2026‑12‑02** | ✨ **Touch and desktop modes**: each virtual screen can switch freely between Touch and Desktop mode, independent of device kind; zoom defaults split cleanly between Phone (`+2`) and Tablet (`0`); touch screens add dedicated Screen Settings, Two Modes comparison, and Zoom Explanation subpages. See [Two Modes](#-two-modes). |
-| **2026‑11‑30** | 🆕 **New: AskLink**: [AskLink](https://www.asklink.com) (连连控) is now supported with dedicated virtual displays, resolution adjustment, and the App Library. AskLink uses one-finger drag locally to pan, so scrolling uses hold (~0.5s) then drag; see [Native Gestures](#native-gestures--selection-toolbar) and [Quick Start](#-quick-start). |
+| **2026‑11‑30** | 🆕 **New: AskLink**: [AskLink](https://www.asklink.com) (连连控) is now supported with dedicated virtual displays, resolution adjustment, and the App Library. AskLink uses one-finger drag locally to pan, so scrolling uses hold (~0.5s) then drag; see [Touch Mode](#-touch-mode) and [Quick Start](#-quick-start). |
 | **2026‑11‑26** | ℹ️ **Sunlogin**: Upstream community users can also check [Snug for Sunlogin](https://github.com/skyvense/snug-sunlogin), maintained independently by Sunlogin for macOS and Windows hosts. |
 | **2026‑11‑23** | 🆕 **New: CrossDesk**: [CrossDesk](https://github.com/kunkundi/crossdesk), a free open-source remote app, is now supported with persistent log detection, `CSDM` touch passthrough, and silent idle auto-restart; see [Quick Start](#-quick-start). |
 | **2026‑11‑18** | 💎 **For UU Remote VIP members**: from December 1, 2026, UU Remote moves multi-display and virtual display features to VIP. SnugWin works with UU Remote VIP as well as free CrossDesk and AskLink. |
 | **2026‑11‑18** | 🤝 **Our position**: SnugWin is an independent community project with no commercial ties to UU Remote, CrossDesk, or AskLink. Plug-and-play adapters for other remote clients are welcome (see [Development](#-development)). |
 
-> Faithfully follows the product design, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.12.1`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink**.
+> Faithfully follows the product design, per-screen Touch/Desktop mode switching, split Phone/Tablet zoom tiers, App Library recent-use sorting & pinning, and state machines of upstream [**zephyr4123/snug**](https://github.com/zephyr4123/snug) (`v2.13.0`, MIT License), engineered natively for **Windows 10 / 11 + NetEase UU Remote / CrossDesk / AskLink**.
 
 ---
 
@@ -105,8 +106,8 @@ Switch instantaneously from **three places** without reconnecting: Settings scre
 
 ## ✋ Touch Mode
 
-- **App Library**: Shows running apps & windows across all displays (minimized and full-screen included), an All Apps grid, Pinyin initial search (e.g. `bwl` / `jsb`), and responsive portrait/two-column landscape layout.
-- **Window Controls**: Pill action buttons **「新窗口」**, **「退出」**, **「正在显示」** badge, **「‹ App 名」** return pill, and **「屏幕设置」** (housing mode switch, model, resolution, Cancel Main Display, Exit This Screen with in-place confirmation, and the 4-row 「两种模式」 comparison view).
+- **App Library**: Shows running apps & windows across all displays (minimized and full-screen included) ordered most recently used first (`Alt+Tab`) and frozen per view while open, an All Apps grid, Pinyin initial search (e.g. `bwl` / `jsb`), and responsive portrait/two-column landscape layout.
+- **Pinning & Window Controls**: Pill action buttons **「置顶 / 已置顶」** (Pin), **「新窗口」**, **「退出」**, **「正在显示」** badge, **「‹ App 名」** return pill, and **「屏幕设置」** (housing mode switch, model, resolution, Cancel Main Display, Exit This Screen with in-place confirmation, and the 4-row 「两种模式」 comparison view). Pinned apps stay grouped at the top in Running, All, and the two-column landscape sidebar in pin order.
 - **Split Zoom Tiers**: Supports `WindowsTerminal.exe`, `wt.exe`, `wezterm-gui.exe`, `alacritty.exe`, `mintty.exe`, `Code.exe`, `Code - Insiders.exe`, `Cursor.exe`, `Windsurf.exe`, and `Zed.exe`. Phone (`+2` default) and Tablet/Computer-in-Touch (`0` default) keep separate remembered overrides in `zoom.json`. Unsupported apps show an in-place explanation linking to the **「调整字号」** page (using Windows `Ctrl + +` / `Ctrl + -` shortcuts).
 - **Native Gestures & Screenshots**: Translates remote touch injection into 60fps smooth scrolling, text-selection copy/paste/delete floating toolbar, long-press right-click, and raw-pixel window screenshot cropping onto the Windows clipboard.
 
@@ -115,7 +116,7 @@ Switch instantaneously from **three places** without reconnecting: Settings scre
 ## 🖥 Desktop Mode (No Black Bars, Larger Text)
 
 Sized to your controlling laptop, desktop, or keyboard-docked tablet so black bars disappear and UI stays sharp and readable.
-Open the floating App Library from the slim left-edge tab to switch windows (`「此屏幕」`), move windows over from your primary display or other screens (`「其他位置」` showing `"位于内建屏幕"` / `"位于「Screen Name」"` with `"移到此屏幕"`), open windowless/closed apps, switch directly back to Touch mode via the header button, and see the bottom `Ctrl + + / Ctrl + -` reminder.
+Open the floating App Library from the slim left-edge tab to switch windows (`「此屏幕」`), move windows over from your primary display or other screens (`「其他位置」` showing `"位于内建屏幕"` / `"位于「Screen Name」"` with `"移到此屏幕"`), or open windowless/closed apps—ordered pinned-first and recently-used (`Alt+Tab`) while remaining frozen until closed. Right-click any row or All-Apps tile to **Pin / Unpin** (`置顶 / 取消置顶`, shared with Touch mode); pinned apps show `「已置顶」` in subtitles and group at the top of the All Apps grid. Switch directly back to Touch mode via the header button, and see the bottom `Ctrl + + / Ctrl + -` reminder.
 
 ---
 

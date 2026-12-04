@@ -1,6 +1,6 @@
 ## SnugWin v{{VERSION}}
 
-Windows 10/11 上为 **网易 UU远程**、**CrossDesk** 与 **连连控（AskLink）** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.12.1`）的每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
+Windows 10/11 上为 **网易 UU远程**、**CrossDesk** 与 **连连控（AskLink）** 提供手机、平板与电脑原生级操作体验的伴侣程序。承接 [zephyr4123/snug](https://github.com/zephyr4123/snug)（MIT，`v2.13.0`）的每块屏幕触摸 / 桌面双模式切换、手机 / 平板双档字号放大、App 资源库最近使用排序与置顶、多屏多机型与分辨率实时调节、屏上「屏幕设置 / 两种模式 / 调整字号」子页、电脑屏左边缘 App 资源库与交互状态机，C# / .NET 10 LTS / WPF + virtual-display-rs。
 
 ### 下载
 
@@ -41,7 +41,7 @@ Windows 10/11 上为 **网易 UU远程**、**CrossDesk** 与 **连连控（AskLi
 
 ### 致谢与许可
 
-- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.12.1）
+- 上游 macOS 原版：[zephyr4123/snug](https://github.com/zephyr4123/snug)（v2.13.0）
 - 虚拟显示器驱动：[MolotovCherry/virtual-display-rs](https://github.com/MolotovCherry/virtual-display-rs)（0.3.1）
 - 本项目：MIT License，第三方声明见 [THIRD_PARTY_NOTICES.md](https://github.com/nicocart/snug-win/blob/main/THIRD_PARTY_NOTICES.md)
 
