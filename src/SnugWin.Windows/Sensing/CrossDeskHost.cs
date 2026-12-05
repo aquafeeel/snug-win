@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
-using SnugWin.Core.Remotes.CrossDesk;
 using SnugWin.Windows.Native;
 
 namespace SnugWin.Windows.Sensing;
@@ -458,98 +457,26 @@ public static class CrossDeskHost
         return null;
     }
 
-    internal static ulong? TryGetFileId(SafeFileHandle handle)
-    {
-        return GetFileInformationByHandle(handle, out var info)
-            ? ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow
-            : null;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BY_HANDLE_FILE_INFORMATION
-    {
-        public uint FileAttributes;
-        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
-        public uint VolumeSerialNumber;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint NumberOfLinks;
-        public uint FileIndexHigh;
-        public uint FileIndexLow;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandle(
-        SafeFileHandle hFile,
-        out BY_HANDLE_FILE_INFORMATION lpFileInformation);
+    internal static ulong? TryGetFileId(SafeFileHandle handle) => LogTail.TryGetFileId(handle);
 }
 
 /// <summary>
-/// Non-locking file reader wrapping <see cref="CrossDeskLogFollower"/> for <c>crossdesk.log</c>.
+/// Non-locking file reader wrapping <see cref="LogTail"/> for <c>crossdesk.log</c>.
 /// </summary>
 public sealed class CrossDeskLogTail
 {
-    private readonly string _logPath;
-    private readonly CrossDeskLogFollower _follower = new();
+    private readonly LogTail _tail;
 
     public CrossDeskLogTail(string? logPath = null)
     {
-        _logPath = logPath ?? CrossDeskHost.DefaultLogPath;
+        _tail = new LogTail(logPath ?? CrossDeskHost.DefaultLogPath);
     }
 
-    public IReadOnlyList<string> Poll()
-    {
-        if (!File.Exists(_logPath))
-            return Array.Empty<string>();
+    public IReadOnlyList<string> Poll() => _tail.Poll();
 
-        using var stream = new FileStream(
-            _logPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
+    public void SeekToEnd() => _tail.SeekToEnd();
 
-        ulong? fileId = CrossDeskHost.TryGetFileId(stream.SafeFileHandle);
-        var range = _follower.NextRange(fileId, stream.Length);
-        if (range is null)
-            return Array.Empty<string>();
-
-        stream.Seek(range.Value.Offset, SeekOrigin.Begin);
-        var buffer = new byte[range.Value.Count];
-        int totalRead = 0;
-        while (totalRead < buffer.Length)
-        {
-            int n = stream.Read(buffer, totalRead, buffer.Length - totalRead);
-            if (n == 0) break;
-            totalRead += n;
-        }
-
-        return totalRead == 0
-            ? Array.Empty<string>()
-            : _follower.Feed(buffer.AsSpan(0, totalRead));
-    }
-
-    public void SeekToEnd()
-    {
-        if (!File.Exists(_logPath)) return;
-        try
-        {
-            using var stream = new FileStream(
-                _logPath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
-            ulong? fileId = CrossDeskHost.TryGetFileId(stream.SafeFileHandle);
-            _follower.SkipToEnd(fileId, stream.Length);
-        }
-        catch
-        {
-            // ignore inaccessible candidate
-        }
-    }
-
-    public void Reset() => _follower.Reset();
+    public void Reset() => _tail.Reset();
 }
 
 /// <summary>

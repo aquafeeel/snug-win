@@ -2,14 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace SnugWin.Core.Remotes.CrossDesk;
+namespace SnugWin.Core.Remote;
 
 /// <summary>
-/// Pure-logic incremental tailer for <c>crossdesk.log</c>.
-/// Tracks byte offsets, skips a leading partial line when starting mid-file,
+/// Pure-logic incremental tailer for remote-desktop logs (CrossDesk, RustDesk, etc.).
+/// Tracks file identity and byte offsets, skips a leading partial line when starting mid-file,
 /// buffers incomplete trailing bytes until newline, and resets on rotation or truncation.
+/// Ported from upstream <c>LogFollower.swift</c>.
 /// </summary>
-public sealed class CrossDeskLogFollower
+public sealed class LogFollower
 {
     public const long InitialWindow = 1L << 20; // 1 MiB
 

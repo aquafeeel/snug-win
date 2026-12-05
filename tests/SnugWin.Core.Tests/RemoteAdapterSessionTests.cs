@@ -354,4 +354,53 @@ public sealed class RemoteAdapterSessionTests
             WindowService.ResetExcludedProcessesToDefaults();
         }
     }
+
+    [Fact]
+    public void RemoteCheck_SessionsAndSnugLogDigestRecent_WorkAcrossTimezones()
+    {
+        var remote = CreateTestIdentity("TestRemote", "TestRemote");
+        var since = new DateTimeOffset(2026, 12, 3, 18, 0, 0, TimeSpan.FromHours(8));
+        var tz = TimeZoneInfo.CreateCustomTimeZone("UTC+08", TimeSpan.FromHours(8), "UTC+08", "UTC+08");
+
+        var lines = new[]
+        {
+            "[2026-12-03 17:55:00.123] [Info] old line",
+            "continuation of old line",
+            "[2026-12-03 18:05:00.500] [Info] 检测到 TestRemote 连入（x=1 距上次在场 0.00s）",
+            "continuation of recent line"
+        };
+
+        var recent = SnugLogDigest.Recent(lines, since, tz);
+        Assert.Equal(2, recent.Count);
+        Assert.Contains("检测到 TestRemote", recent[0]);
+        Assert.Equal("continuation of recent line", recent[1]);
+
+        var digest = new SnugLogDigest(lines, since, "TestRemote", tz);
+        Assert.Single(digest.Detections);
+
+        var ok = RemoteCheck.Sessions(
+            [since.AddMinutes(5)],
+            digest.Detections.Select(d => d.Timestamp).ToArray(),
+            remote,
+            "开推",
+            "认推流屏",
+            "用手机连一次",
+            hours: 3,
+            timeZone: tz);
+        Assert.Equal(RemoteCheckStatus.Ok, ok.Status);
+        Assert.Equal(0, RemoteCheck.ExitCode([ok]));
+
+        var missed = RemoteCheck.Sessions(
+            [since.AddMinutes(5), since.AddMinutes(12)],
+            digest.Detections.Select(d => d.Timestamp).ToArray(),
+            remote,
+            "开推",
+            "认推流屏",
+            "用手机连一次",
+            hours: 3,
+            timeZone: tz);
+        Assert.Equal(RemoteCheckStatus.Warn, missed.Status);
+        Assert.Contains("18:12", missed.Detail);
+        Assert.Equal(1, RemoteCheck.ExitCode([new RemoteCheckItem(RemoteCheckStatus.Fail, "F", "bad")]));
+    }
 }

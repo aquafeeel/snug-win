@@ -36,12 +36,13 @@ public sealed class SnugLogDigest
     public List<string> Controllers { get; } = new();
     public HashSet<uint> SnugDisplays { get; } = new();
 
-    public SnugLogDigest(IEnumerable<string> lines, DateTimeOffset since, string remoteLogName)
+    public SnugLogDigest(IEnumerable<string> lines, DateTimeOffset since, string remoteLogName, TimeZoneInfo? timeZone = null)
     {
+        var effectiveZone = timeZone ?? TimeZoneInfo.Local;
         string? owner = null;
         foreach (string line in lines)
         {
-            if (!TrySplitLine(line, since, out var date, out string message))
+            if (!TrySplitLine(line, since, effectiveZone, out var date, out string message))
                 continue;
 
             var detection = ParseDetection(message);
@@ -63,6 +64,21 @@ public sealed class SnugLogDigest
 
             NoteDisplays(message);
         }
+    }
+
+    public static IReadOnlyList<string> Recent(IEnumerable<string> lines, DateTimeOffset since, TimeZoneInfo? timeZone = null)
+    {
+        var effectiveZone = timeZone ?? TimeZoneInfo.Local;
+        var result = new List<string>();
+        bool keep = false;
+        foreach (string line in lines)
+        {
+            if (TrySplitLine(line, since, effectiveZone, out var date, out _))
+                keep = date >= since;
+            if (keep)
+                result.Add(line);
+        }
+        return result;
     }
 
     private void Take(string message, DateTimeOffset date)
@@ -161,7 +177,12 @@ public sealed class SnugLogDigest
         return len > 0 && uint.TryParse(text.AsSpan(start, len), out value);
     }
 
-    private static bool TrySplitLine(string line, DateTimeOffset reference, out DateTimeOffset timestamp, out string message)
+    private static bool TrySplitLine(
+        string line,
+        DateTimeOffset reference,
+        TimeZoneInfo timeZone,
+        out DateTimeOffset timestamp,
+        out string message)
     {
         timestamp = default;
         message = string.Empty;
@@ -172,14 +193,14 @@ public sealed class SnugLogDigest
         if (close <= 1) return false;
 
         string stamp = line[1..close];
-        if (DateTimeOffset.TryParseExact(
+        if (DateTime.TryParseExact(
                 stamp,
-                ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss"],
+                ["yyyy-MM-dd HH:mm:ss.fff", "yyyy-MM-dd HH:mm:ss"],
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeLocal,
+                DateTimeStyles.None,
                 out var fullDate))
         {
-            timestamp = new DateTimeOffset(fullDate.DateTime, reference.Offset);
+            timestamp = new DateTimeOffset(fullDate, timeZone.GetUtcOffset(fullDate));
         }
         else if (TimeSpan.TryParseExact(stamp, @"hh\:mm\:ss", CultureInfo.InvariantCulture, out var tod))
         {
@@ -208,6 +229,9 @@ public sealed class SnugLogDigest
 
 public static class RemoteCheck
 {
+    public static readonly TimeSpan MatchWindow = TimeSpan.FromSeconds(15);
+    public const int ListedMisses = 5;
+
     public static RemoteCheckItem NotInstalled(RemoteIdentity remote, string? identifier = null) =>
         new(
             RemoteCheckStatus.Fail,
@@ -231,6 +255,57 @@ public static class RemoteCheck
             $"版本 {version}（{note}）；核对范围：{scopeWindow}");
     }
 
+    public static RemoteCheckItem Sessions(
+        IReadOnlyList<DateTimeOffset> began,
+        IReadOnlyList<DateTimeOffset> detected,
+        RemoteIdentity remote,
+        string eventLabel,
+        string affects,
+        string retry,
+        int hours,
+        TimeZoneInfo? timeZone = null)
+    {
+        const string title = "远程记录";
+        if (began.Count == 0)
+        {
+            return detected.Count == 0
+                ? new RemoteCheckItem(
+                    RemoteCheckStatus.Warn,
+                    title,
+                    $"最近 {hours} 小时没有远程，无从核对：{retry}再跑")
+                : new RemoteCheckItem(
+                    RemoteCheckStatus.Warn,
+                    title,
+                    $"Snug 记到 {detected.Count} 次连入，{remote.DisplayName} 日志里一次「{eventLabel}」都没有：日志写法可能改了（判在场不受影响，{affects}会受影响）");
+        }
+
+        var missed = began
+            .Where(b => !detected.Any(d => (d - b).Duration() <= MatchWindow))
+            .ToArray();
+        string counts = $"{remote.DisplayName} {eventLabel} {began.Count} 次";
+        if (missed.Length > 0)
+        {
+            var effectiveZone = timeZone ?? TimeZoneInfo.Local;
+            string times = string.Join("、", missed.Take(ListedMisses).Select(t => FormatClock(t, effectiveZone)))
+                + (missed.Length > ListedMisses ? " 等" : string.Empty);
+            return new RemoteCheckItem(
+                RemoteCheckStatus.Warn,
+                title,
+                $"{counts}，Snug 认出 {began.Count - missed.Length} 次；没认出的在 {times}：Snug 当时开着的话就是连接检测出了问题（对照取证材料里的 snug.log）");
+        }
+
+        return new RemoteCheckItem(RemoteCheckStatus.Ok, title, $"{counts}，Snug 都认出了");
+    }
+
+    public static int ExitCode(IEnumerable<RemoteCheckItem> items) =>
+        items.Any(i => i.Status == RemoteCheckStatus.Fail) ? 1 : 0;
+
     public static string FormatClock(DateTimeOffset time) =>
         time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    public static string FormatClock(DateTimeOffset time, TimeZoneInfo? timeZone)
+    {
+        var effective = timeZone ?? TimeZoneInfo.Local;
+        return TimeZoneInfo.ConvertTime(time, effective).ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
 }

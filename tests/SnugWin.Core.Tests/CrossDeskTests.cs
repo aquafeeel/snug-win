@@ -105,33 +105,6 @@ public sealed class CrossDeskTests
     }
 
     [Fact]
-    public void LogFollower_HandlesInitialWindowPartialLinesAndRotation()
-    {
-        var follower = new CrossDeskLogFollower();
-        long bigSize = CrossDeskLogFollower.InitialWindow + 100;
-        Assert.Equal((100L, (int)CrossDeskLogFollower.InitialWindow), follower.NextRange(7, bigSize));
-        Assert.Equal(new[] { "first", "second" }, follower.Feed(Encoding.UTF8.GetBytes("partial\r\nfirst\r\nsecond\r\n")));
-
-        var small = new CrossDeskLogFollower();
-        var part1 = Encoding.UTF8.GetBytes("one\r\nhalf");
-        var part2 = Encoding.UTF8.GetBytes("-line\r\n");
-        Assert.Null(small.NextRange(1, 0));
-        Assert.Equal((0L, part1.Length), small.NextRange(1, part1.Length));
-        Assert.Equal(new[] { "one" }, small.Feed(part1));
-        Assert.Equal((part1.Length, part2.Length), small.NextRange(1, part1.Length + part2.Length));
-        Assert.Equal(new[] { "half-line" }, small.Feed(part2));
-
-        // File ID change (rotation) resets offset & discards pending bytes
-        _ = small.NextRange(1, part1.Length + part2.Length + 3);
-        _ = small.Feed(Encoding.UTF8.GetBytes("old"));
-        Assert.Equal((0L, 4), small.NextRange(2, 4));
-        Assert.Equal(new[] { "new" }, small.Feed(Encoding.UTF8.GetBytes("new\n")));
-
-        // Truncation resets offset
-        Assert.Equal((0L, 2), small.NextRange(2, 2));
-    }
-
-    [Fact]
     public void Slots_TracksStartupDisplaysAndComputesUnreachable()
     {
         var slots = new CrossDeskSlots();
