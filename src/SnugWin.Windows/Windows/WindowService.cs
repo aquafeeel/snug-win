@@ -23,7 +23,8 @@ public sealed class WindowService : IWindowControl
         "GameViewer*",
         "CrossDesk*",
         "crossdesk_*",
-        "AskLink*"
+        "AskLink*",
+        "RustDesk*"
     };
     private static readonly object ExclusionGate = new();
     private static string[] _excludedProcessPatterns = DefaultExcludedProcesses;

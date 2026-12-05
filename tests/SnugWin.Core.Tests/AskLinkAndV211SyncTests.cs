@@ -4,6 +4,7 @@ using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Remote;
 using SnugWin.Core.Remotes.AskLink;
 using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
 using SnugWin.Core.Session;
 using SnugWin.Windows.Display;
 using SnugWin.Windows.Sensing;
@@ -271,6 +272,10 @@ public sealed class AskLinkAndV211SyncTests
         Assert.Equal(
             "已开启的屏幕常驻，无人远程时也在线。连连控 下次连接生效。",
             ReadyNotice.Confirm([], ["连连控"]));
+
+        RemoteIdentity[] allWithRustDesk = [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity];
+        Assert.Equal("CrossDesk、连连控 需开启；UU远程、RustDesk 无需", ReadyNotice.Detail(allWithRustDesk));
+        Assert.Equal("UU远程、RustDesk", ReadyNotice.Why(allWithRustDesk).Reasons[2].Title);
     }
 
     private static MonitorSnapshot MakeMonitor(uint id, bool isPrimary) =>

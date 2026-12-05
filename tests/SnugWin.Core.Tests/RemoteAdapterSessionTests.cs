@@ -5,6 +5,7 @@ using System.Linq;
 using SnugWin.Core.Remote;
 using SnugWin.Core.Remotes.AskLink;
 using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
 using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using SnugWin.Core.Touch;
@@ -315,6 +316,15 @@ public sealed class RemoteAdapterSessionTests
         Assert.IsType<DirectTouch>(AskLinkRemote.Identity.CreateNormalizer());
         Assert.Contains("AskLink.exe", AskLinkRemote.Identity.ProcessNames);
 
+        Assert.Equal("RustDesk", RustDeskRemote.Identity.LogName);
+        Assert.Equal("RustDesk", RustDeskRemote.Identity.DisplayName);
+        Assert.Equal(ScreenDiscovery.Anytime, RustDeskRemote.Identity.ScreenDiscovery);
+        Assert.False(RustDeskRemote.Identity.SeesScreensOnlyAtLaunch);
+        Assert.False(RustDeskRemote.Identity.NeedsScreensReady);
+        Assert.True(RustDeskRemote.Identity.OpensOnMainScreen);
+        Assert.IsType<RustDeskTouch>(RustDeskRemote.Identity.CreateNormalizer());
+        Assert.Contains("rustdesk.exe", RustDeskRemote.Identity.ProcessNames);
+
         var signals = new UUSignals(false, ControllerTable.FromNames("iPhone 17"), true) { ManualOverride = true };
         var obs = signals.ToObservation(streamedDisplay: 42u);
 
@@ -337,6 +347,7 @@ public sealed class RemoteAdapterSessionTests
             Assert.True(WindowService.IsExcludedApp("CrossDesk.exe"));
             Assert.True(WindowService.IsExcludedApp("crossdesk_service.exe"));
             Assert.True(WindowService.IsExcludedApp("AskLink.exe"));
+            Assert.True(WindowService.IsExcludedApp("rustdesk.exe"));
             Assert.False(WindowService.IsExcludedApp("notepad.exe"));
 
             WindowService.SetExcludedProcesses(new[] { "CustomRemote.exe", "TestRemote_*" });
