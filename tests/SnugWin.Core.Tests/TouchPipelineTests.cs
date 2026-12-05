@@ -67,6 +67,26 @@ public sealed class TouchPipelineTests
         }
     }
 
+    private sealed class ShiftedPresses : ITouchNormalizer
+    {
+        private static readonly IReadOnlySet<PointerEventKind> Consumed = new HashSet<PointerEventKind>
+        {
+            PointerEventKind.LeftDown,
+            PointerEventKind.LeftUp
+        };
+
+        public IReadOnlySet<PointerEventKind> Consumes => Consumed;
+
+        public Normalized Normalize(PointerEvent ev)
+        {
+            var at = new PointD(ev.Location.X - 10, ev.Location.Y - 20);
+            return new Normalized(new TouchInput(
+                ev.Kind == PointerEventKind.LeftDown ? TouchInputKind.Press : TouchInputKind.Release,
+                at,
+                ev.Time));
+        }
+    }
+
     private sealed class IgnoresAll : ITouchNormalizer
     {
         private static readonly IReadOnlySet<PointerEventKind> Consumed = new HashSet<PointerEventKind>
@@ -115,6 +135,8 @@ public sealed class TouchPipelineTests
     {
         ITouchNormalizer dt = new DirectTouch();
         Assert.Equal(Normalized.Ignored, dt.Normalize(Ev(PointerEventKind.Move, 10, 20, 0.1)));
+        Assert.Equal(Normalized.Ignored, dt.Normalize(Ev(PointerEventKind.RightDown, 10, 20, 0.15)));
+        Assert.Equal(Normalized.Ignored, dt.Normalize(Ev(PointerEventKind.RightUp, 10, 20, 0.16)));
         Assert.Equal(In(TouchInputKind.Press, 10, 20, 0.2), dt.Normalize(Ev(PointerEventKind.LeftDown, 10, 20, 0.2)).Current);
         Assert.Equal(In(TouchInputKind.Drag, 15, 25, 0.3), dt.Normalize(Ev(PointerEventKind.LeftDrag, 15, 25, 0.3)).Current);
         Assert.Equal(In(TouchInputKind.Release, 15, 25, 0.4), dt.Normalize(Ev(PointerEventKind.LeftUp, 15, 25, 0.4)).Current);
@@ -154,6 +176,7 @@ public sealed class TouchPipelineTests
         var p = new TouchPipeline([() => new DirectTouch(), () => new IgnoresAll()]);
 
         Assert.Equal(TouchStep.Pass, p.Take(Ev(PointerEventKind.Move, 100, 300, 0), 0, [Phone]));
+        Assert.Equal(TouchStep.Pass, p.Take(Ev(PointerEventKind.RightDown, 100, 300, 0), 0, [Phone]));
         Assert.Equal(TouchStep.Pass, p.Take(Ev(PointerEventKind.LeftDown, 100, 300, 0), 5, [Phone]));
         Assert.Equal(TouchStep.Pass, p.Take(Ev(PointerEventKind.LeftDown, 100, 300, 0), 1, [Phone]));
         Assert.Equal(TouchStep.Pass, p.Take(Ev(PointerEventKind.LeftUp, 100, 300, 0.1), 1, [Phone]));
@@ -161,6 +184,36 @@ public sealed class TouchPipelineTests
         var down = p.Take(Ev(PointerEventKind.LeftDown, 100, 300, 1.0), 0, [Phone]);
         Assert.False(down.PassOriginal);
         Assert.IsType<TouchAction.HoldOriginal>(Assert.Single(down.Actions));
+    }
+
+    [Fact]
+    public void Pipeline_CorrectedLocation_CarriesCorrectedPointWhenNormalizerAdjustsLocation()
+    {
+        var p = new TouchPipeline([static () => new ShiftedPresses()]);
+        var down = p.Take(Ev(PointerEventKind.LeftDown, 110, 320, 0), 0, [Phone]);
+        Assert.Equal(
+            new TouchStep(false, [new TouchAction.HoldOriginal()], new PointD(100, 300)),
+            down);
+
+        var up = p.Take(Ev(PointerEventKind.LeftUp, 110, 320, 0.1), 0, [Phone]);
+        Assert.Equal(new PointD(100, 300), up.CorrectedLocation);
+        Assert.Equal(3, up.Actions.Count);
+        Assert.IsType<TouchCommand.ReplayPress>(Assert.IsType<TouchAction.Perform>(up.Actions[0]).Command);
+        Assert.IsType<TouchCommand.ReplayCurrent>(Assert.IsType<TouchAction.Perform>(up.Actions[1]).Command);
+        Assert.IsType<TouchAction.DropHeld>(up.Actions[2]);
+
+        var direct = new TouchPipeline([static () => new DirectTouch()]);
+        Assert.Null(direct.Take(Ev(PointerEventKind.LeftDown, 100, 300, 0), 0, [Phone]).CorrectedLocation);
+    }
+
+    [Fact]
+    public void Pipeline_RegionByCorrectedLocation_MatchesRegionUsingNormalizedPoint()
+    {
+        var p = new TouchPipeline([static () => new ShiftedPresses()]);
+        // Raw (545, 300) is outside Phone [0..540], corrected (535, 280) is inside -> held & swallowed
+        var step = p.Take(Ev(PointerEventKind.LeftDown, 545, 300, 0), 0, [Phone]);
+        Assert.False(step.PassOriginal);
+        Assert.Equal(new PointD(535, 280), step.CorrectedLocation);
     }
 
     [Fact]
@@ -374,6 +427,18 @@ public sealed class TouchPipelineTests
         Assert.Equal(crossDeskExtra, tracker.CurrentReplayExtraInfo);
         tracker.ObserveIncomingExtraInfo(0);
         Assert.Equal(ReplayEchoTracker.FallbackReplayMarker, tracker.CurrentReplayExtraInfo);
+
+        // Right-click echoes with FallbackReplayMarker ('SNUG') and CSDM are both consumed cleanly
+        Assert.True(tracker.TryConsumeEcho(Win32.WM_RBUTTONDOWN, 200, 400, ReplayEchoTracker.FallbackReplayMarker, 1100));
+        Assert.True(tracker.TryConsumeEcho(Win32.WM_RBUTTONUP, 200, 400, ReplayEchoTracker.FallbackReplayMarker, 1110));
+
+        tracker.ObserveIncomingExtraInfo(crossDeskExtra);
+        Assert.Equal(crossDeskExtra, tracker.ExpectClick(200, 400, down: true, right: true, 1200));
+        Assert.Equal(crossDeskExtra, tracker.ExpectClick(200, 400, down: false, right: true, 1210));
+        Assert.True(tracker.TryConsumeEcho(Win32.WM_MOUSEMOVE, 200, 400, crossDeskExtra, 1211));
+        Assert.True(tracker.TryConsumeEcho(Win32.WM_RBUTTONDOWN, 200, 400, crossDeskExtra, 1212));
+        Assert.True(tracker.TryConsumeEcho(Win32.WM_RBUTTONUP, 200, 400, crossDeskExtra, 1215));
+        Assert.False(tracker.TryConsumeEcho(Win32.WM_MOUSEMOVE, 200, 400, crossDeskExtra, 1220));
     }
 
     [Fact]

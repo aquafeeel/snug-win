@@ -9,7 +9,13 @@ public enum PointerEventKind
     Move,
     LeftDown,
     LeftDrag,
-    LeftUp
+    LeftUp,
+    /// <summary>
+    /// Right mouse button events: some remotes (e.g. RustDesk) emit right-clicks directly
+    /// when a mobile long-press is recognized, so the normalizer needs them to fix coordinates.
+    /// </summary>
+    RightDown,
+    RightUp
 }
 
 public readonly record struct PointerEvent(PointerEventKind Kind, PointD Location, double Time);
@@ -48,6 +54,7 @@ public sealed class DirectTouch : ITouchNormalizer
         PointerEventKind.LeftDown => new Normalized(new TouchInput(TouchInputKind.Press, ev.Location, ev.Time)),
         PointerEventKind.LeftDrag => new Normalized(new TouchInput(TouchInputKind.Drag, ev.Location, ev.Time)),
         PointerEventKind.LeftUp => new Normalized(new TouchInput(TouchInputKind.Release, ev.Location, ev.Time)),
+        PointerEventKind.Move or PointerEventKind.RightDown or PointerEventKind.RightUp => Normalized.Ignored,
         _ => Normalized.Ignored
     };
 }

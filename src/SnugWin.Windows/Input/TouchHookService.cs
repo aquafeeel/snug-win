@@ -34,6 +34,7 @@ public sealed class TouchHookService : IDisposable
     private long _injectedLeftDownTickMs;
     private TouchOptions _options = TouchOptions.Default;
     private PointD _heldPressPoint;
+    private bool _heldPressIsRight;
     private bool _passthroughBrowserChrome;
     private bool _requireInjectedFlag = true;
     private bool _loggedFirstFlag;
@@ -98,6 +99,7 @@ public sealed class TouchHookService : IDisposable
             _crossDeskMarkerObserved = false;
             _injectedLeftDown = false;
             _heldPressPoint = default;
+            _heldPressIsRight = false;
             _passthroughBrowserChrome = false;
             coasting = _pipeline.IsCoasting;
             deadline = _pipeline.Deadline;
@@ -123,6 +125,7 @@ public sealed class TouchHookService : IDisposable
             _injectedLeftDownPoint = default;
             _injectedLeftDownTickMs = 0;
             _heldPressPoint = default;
+            _heldPressIsRight = false;
             _passthroughBrowserChrome = false;
             coasting = _pipeline.IsCoasting;
             deadline = _pipeline.Deadline;
@@ -178,6 +181,7 @@ public sealed class TouchHookService : IDisposable
             _injectedLeftDownPoint = default;
             _injectedLeftDownTickMs = 0;
             _heldPressPoint = default;
+            _heldPressIsRight = false;
             _passthroughBrowserChrome = false;
             _clickDiagCount = 0;
             _activeDiagClickNo = 0;
@@ -205,6 +209,7 @@ public sealed class TouchHookService : IDisposable
                 _echoes.Reset();
                 _injectedLeftDown = false;
                 _heldPressPoint = default;
+                _heldPressIsRight = false;
                 _passthroughBrowserChrome = false;
                 _clickDiagCount = 0;
                 _activeDiagClickNo = 0;
@@ -308,6 +313,7 @@ public sealed class TouchHookService : IDisposable
             Interlocked.Exchange(ref _coastingActive, 0);
             _injectedLeftDown = false;
             _heldPressPoint = default;
+            _heldPressIsRight = false;
             _passthroughBrowserChrome = false;
             threadToJoin = _hookThread;
             _hookThread = null;
@@ -343,7 +349,8 @@ public sealed class TouchHookService : IDisposable
             return Win32.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
 
         int msg = wParam.ToInt32();
-        if (msg is not (Win32.WM_LBUTTONDOWN or Win32.WM_MOUSEMOVE or Win32.WM_LBUTTONUP))
+        if (msg is not (Win32.WM_LBUTTONDOWN or Win32.WM_MOUSEMOVE or Win32.WM_LBUTTONUP
+            or Win32.WM_RBUTTONDOWN or Win32.WM_RBUTTONUP))
             return Win32.CallNextHookEx(_hookHandle, nCode, wParam, lParam);
 
         var info = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam);
@@ -355,7 +362,9 @@ public sealed class TouchHookService : IDisposable
         bool coasting;
         double? deadline;
         PointD pressOrigin;
+        bool heldIsRight;
         PointD currentPoint = new(info.pt.X, info.pt.Y);
+        PointD effectivePoint;
         PointerEventKind evKind;
         bool dismissSelectionBubble = false;
         int diagClickNo = 0;
@@ -384,7 +393,10 @@ public sealed class TouchHookService : IDisposable
             if (info.dwExtraInfo == CrossDeskExtraInfo)
                 _crossDeskMarkerObserved = true;
 
-            _echoes.ObserveIncomingExtraInfo(info.dwExtraInfo);
+            // Only preserve CrossDesk's CSDM extraInfo for PrivacyInputGuard compatibility;
+            // all other remotes replay with FallbackReplayMarker ('SNUG') so arbitrary non-zero
+            // extraInfo values from remotes (e.g. RustDesk) cannot bypass echo suppression.
+            _echoes.ObserveIncomingExtraInfo(info.dwExtraInfo == CrossDeskExtraInfo ? CrossDeskExtraInfo : 0);
 
             if (msg == Win32.WM_LBUTTONDOWN)
             {
@@ -402,6 +414,14 @@ public sealed class TouchHookService : IDisposable
                 _injectedLeftDownPoint = default;
                 _injectedLeftDownTickMs = 0;
                 evKind = PointerEventKind.LeftUp;
+            }
+            else if (msg == Win32.WM_RBUTTONDOWN)
+            {
+                evKind = PointerEventKind.RightDown;
+            }
+            else if (msg == Win32.WM_RBUTTONUP)
+            {
+                evKind = PointerEventKind.RightUp;
             }
             else if (_injectedLeftDown)
             {
@@ -467,15 +487,21 @@ public sealed class TouchHookService : IDisposable
                 _crossDeskMarkerObserved);
             diagSource = effectiveSource;
             step = _pipeline.Take(raw, effectiveSource, _regions, _options);
+            effectivePoint = step.CorrectedLocation ?? currentPoint;
+            if (injected && !inRegion && step.CorrectedLocation is { } correctedPt && _regions.Any(r => r.Frame.Contains(correctedPt)))
+                Volatile.Write(ref _lastInjectedActivityUtcTicks, DateTimeOffset.UtcNow.Ticks);
 
             pressOrigin = _heldPressPoint;
+            heldIsRight = _heldPressIsRight;
             foreach (var action in step.Actions)
             {
                 switch (action)
                 {
                     case TouchAction.HoldOriginal:
-                        _heldPressPoint = currentPoint;
-                        pressOrigin = currentPoint;
+                        _heldPressPoint = effectivePoint;
+                        _heldPressIsRight = evKind == PointerEventKind.RightDown;
+                        pressOrigin = effectivePoint;
+                        heldIsRight = _heldPressIsRight;
                         break;
                     case TouchAction.Perform p:
                         commandsToRun ??= new List<(TouchCommand, TouchRegion?)>();
@@ -483,6 +509,7 @@ public sealed class TouchHookService : IDisposable
                         break;
                     case TouchAction.DropHeld:
                         _heldPressPoint = default;
+                        _heldPressIsRight = false;
                         break;
                 }
             }
@@ -498,13 +525,14 @@ public sealed class TouchHookService : IDisposable
                 ? string.Join(",", commandsToRun.Select(c => c.Command.GetType().Name))
                 : "none";
             string dtSuffix = diagDownDurationMs is { } dt ? $" dt={dt}ms" : string.Empty;
-            Log.Info($"[TouchDiag #{diagClickNo}] {evKind} pt=({info.pt.X},{info.pt.Y}) flags=0x{info.flags:X} extra=0x{info.dwExtraInfo:X} src={diagSource} pass={step.PassOriginal} cmds=[{cmds}]{dtSuffix} hit={diagHit}");
+            string corrSuffix = step.CorrectedLocation is { } cl ? $" corr=({cl.X:0},{cl.Y:0})" : string.Empty;
+            Log.Info($"[TouchDiag #{diagClickNo}] {evKind} pt=({info.pt.X},{info.pt.Y}){corrSuffix} flags=0x{info.flags:X} extra=0x{info.dwExtraInfo:X} src={diagSource} pass={step.PassOriginal} cmds=[{cmds}]{dtSuffix} hit={diagHit}");
         }
 
         if (dismissSelectionBubble)
             SelectionDismissed?.Invoke();
 
-        EnqueueCommands(commandsToRun, evKind, pressOrigin, currentPoint);
+        EnqueueCommands(commandsToRun, evKind, pressOrigin, heldIsRight, effectivePoint);
         UpdateCoastTimer(coasting);
         UpdateDeadlineTimer(deadline);
 
@@ -517,6 +545,7 @@ public sealed class TouchHookService : IDisposable
         List<(TouchCommand Command, TouchRegion? Region)>? commands,
         PointerEventKind currentKind,
         PointD pressOrigin,
+        bool heldIsRight,
         PointD currentPoint)
     {
         if (commands is not { Count: > 0 }) return;
@@ -528,24 +557,32 @@ public sealed class TouchHookService : IDisposable
             foreach (var (cmd, region) in commands)
             {
                 if (hasPress && cmd is TouchCommand.ReplayCurrent)
-                    Thread.Sleep(currentKind == PointerEventKind.LeftUp ? 10 : 4);
-                ExecuteCommand(cmd, currentKind, pressOrigin, currentPoint, region);
+                    Thread.Sleep(currentKind is PointerEventKind.LeftUp or PointerEventKind.RightUp ? 10 : 4);
+                ExecuteCommand(cmd, currentKind, pressOrigin, heldIsRight, currentPoint, region);
                 if (cmd is TouchCommand.ReplayPress) hasPress = true;
             }
         });
     }
 
-    private void ExecuteCommand(TouchCommand cmd, PointerEventKind currentKind, PointD heldPressPoint, PointD currentPoint, TouchRegion? region)
+    private void ExecuteCommand(
+        TouchCommand cmd,
+        PointerEventKind currentKind,
+        PointD heldPressPoint,
+        bool heldIsRight,
+        PointD currentPoint,
+        TouchRegion? region)
     {
         switch (cmd)
         {
             case TouchCommand.ReplayPress:
-                SendMouseClick(heldPressPoint, down: true, right: false);
+                SendMouseClick(heldPressPoint, down: true, right: heldIsRight);
                 break;
 
             case TouchCommand.ReplayCurrent:
                 if (currentKind == PointerEventKind.LeftUp)
                     SendMouseClick(currentPoint, down: false, right: false);
+                else if (currentKind == PointerEventKind.RightUp)
+                    SendMouseClick(currentPoint, down: false, right: true);
                 else if (currentKind == PointerEventKind.LeftDrag)
                     SendMouseMove(currentPoint);
                 break;
@@ -692,7 +729,7 @@ public sealed class TouchHookService : IDisposable
             nextDeadline = _pipeline.Deadline;
         }
 
-        EnqueueCommands(commandsToRun, PointerEventKind.Move, default, default);
+        EnqueueCommands(commandsToRun, PointerEventKind.Move, default, heldIsRight: false, default);
         UpdateCoastTimer(coasting);
         UpdateDeadlineTimer(nextDeadline);
     }
@@ -904,11 +941,10 @@ internal sealed class ReplayEchoTracker
             long exp = nowMs + DefaultTtlMs;
             // SendInput with MOUSEEVENTF_MOVE | button may synthesize a WM_MOUSEMOVE before the button event.
             _pending.Add(new ExpectedEcho(Win32.WM_MOUSEMOVE, x, y, extra, Optional: true, exp));
-            if (!right)
-            {
-                int btnMsg = down ? Win32.WM_LBUTTONDOWN : Win32.WM_LBUTTONUP;
-                _pending.Add(new ExpectedEcho(btnMsg, x, y, extra, Optional: false, exp));
-            }
+            int btnMsg = right
+                ? (down ? Win32.WM_RBUTTONDOWN : Win32.WM_RBUTTONUP)
+                : (down ? Win32.WM_LBUTTONDOWN : Win32.WM_LBUTTONUP);
+            _pending.Add(new ExpectedEcho(btnMsg, x, y, extra, Optional: false, exp));
             return extra;
         }
     }
@@ -941,7 +977,7 @@ internal sealed class ReplayEchoTracker
                     && Math.Abs(item.Y - y) <= CoordinateTolerancePx)
                 {
                     _pending.RemoveAt(i);
-                    if (msg is Win32.WM_LBUTTONDOWN or Win32.WM_LBUTTONUP)
+                    if (msg is Win32.WM_LBUTTONDOWN or Win32.WM_LBUTTONUP or Win32.WM_RBUTTONDOWN or Win32.WM_RBUTTONUP)
                     {
                         for (int j = _pending.Count - 1; j >= 0; j--)
                         {

@@ -154,6 +154,11 @@ public sealed class CrossDeskTouch : ITouchNormalizer
                         _pressHeld = false;
                     }
 
+                case PointerEventKind.RightDown:
+                case PointerEventKind.RightUp:
+                    // Not in Consumes; TouchPipeline passes these through before calling Normalize.
+                    return new Normalized(before, null);
+
                 default:
                     return new Normalized(before, null);
             }

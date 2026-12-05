@@ -1,23 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Support;
 
 namespace SnugWin.Core.Touch;
 
-public sealed record TouchStep(bool PassOriginal, IReadOnlyList<TouchAction> Actions)
+public sealed record TouchStep(
+    bool PassOriginal,
+    IReadOnlyList<TouchAction> Actions,
+    PointD? CorrectedLocation = null)
 {
-    public static readonly TouchStep Pass = new(true, Array.Empty<TouchAction>());
+    public static readonly TouchStep Pass = new(true, Array.Empty<TouchAction>(), null);
 
     public bool Equals(TouchStep? other) =>
         other is not null
         && PassOriginal == other.PassOriginal
+        && Nullable.Equals(CorrectedLocation, other.CorrectedLocation)
         && Actions.SequenceEqual(other.Actions);
 
     public override int GetHashCode()
     {
         var hc = new HashCode();
         hc.Add(PassOriginal);
+        hc.Add(CorrectedLocation);
         foreach (var action in Actions)
             hc.Add(action);
         return hc.ToHashCode();
@@ -100,6 +106,7 @@ public sealed class TouchPipeline
         if (normalized.Current is not { } current)
             return actions.Count == 0 ? TouchStep.Pass : new TouchStep(true, actions);
 
+        PointD? corrected = current.Location != ev.Location ? current.Location : null;
         var response = Translate(current, regions, opts);
         if (current.Kind == TouchInputKind.Press && !response.PassOriginal)
             actions.Add(new TouchAction.HoldOriginal());
@@ -108,9 +115,9 @@ public sealed class TouchPipeline
         if (current.Kind == TouchInputKind.Release)
             actions.Add(new TouchAction.DropHeld());
 
-        return response.PassOriginal && actions.Count == 0
+        return response.PassOriginal && actions.Count == 0 && corrected is null
             ? TouchStep.Pass
-            : new TouchStep(response.PassOriginal, actions);
+            : new TouchStep(response.PassOriginal, actions, corrected);
     }
 
     public TouchStep Tick(double time, IReadOnlyList<TouchRegion> regions, TouchOptions? options = null)
