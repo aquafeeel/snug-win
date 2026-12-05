@@ -29,6 +29,9 @@ public interface IPhoneDisplays
     RectD? MainArea();
     IReadOnlyList<OtherDisplay> OtherDisplays();
     Task SetModeAsync(uint displayId, DisplayModeInfo mode, bool permanently, CancellationToken ct = default);
+    IReadOnlyList<RectD> ActiveSnugBounds() => Array.Empty<RectD>();
+    Task<bool> PlaceDisplaysAsync(IReadOnlyDictionary<uint, PointD> origins, CancellationToken ct = default) =>
+        Task.FromResult(false);
 }
 
 public interface IWindowControl

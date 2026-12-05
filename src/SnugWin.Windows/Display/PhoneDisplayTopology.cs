@@ -28,6 +28,9 @@ internal class PhoneDisplayTopology
     public virtual bool SetScale(MonitorSnapshot current, int percent) =>
         SamePhoneSource(current) && DisplayConfigService.SetDpiScalePercent(current.AdapterId, current.SourceId, percent);
 
+    public virtual bool Place(IReadOnlyDictionary<string, Win32.POINT> devicePositions) =>
+        CcdTopology.Query(Win32.QDC_ONLY_ACTIVE_PATHS)?.Place(devicePositions) == true;
+
     private bool SamePhoneSource(MonitorSnapshot snapshot)
     {
         if (snapshot.Cherry is not { } target) return true; // a separate, explicit OtherDisplays restore

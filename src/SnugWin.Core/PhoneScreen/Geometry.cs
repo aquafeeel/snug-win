@@ -35,6 +35,10 @@ public readonly record struct RectD(double X, double Y, double Width, double Hei
     public SizeD Size => new(Width, Height);
     [JsonIgnore]
     public PointD Center => new(MidX, MidY);
+    [JsonIgnore]
+    public PointD Origin => new(X, Y);
+
+    public RectD OffsetBy(double dx, double dy) => new(X + dx, Y + dy, Width, Height);
 
     public bool Contains(PointD p) =>
         p.X >= MinX && p.X <= MaxX && p.Y >= MinY && p.Y <= MaxY;

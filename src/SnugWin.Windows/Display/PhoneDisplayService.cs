@@ -3,6 +3,7 @@ using System.Diagnostics;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Support;
+using SnugWin.Windows.Native;
 
 namespace SnugWin.Windows.Display;
 
@@ -750,7 +751,36 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     }
 
     public IReadOnlyList<OtherDisplay> OtherDisplays() => _topology.Active().Where(PhoneDisplayTopology.IsRestorable)
-        .Select(m => new OtherDisplay(m.StableId, m.DeviceName, m.FriendlyName, m.Mode)).ToList();
+        .Select(m => new OtherDisplay(m.StableId, m.DeviceName, m.FriendlyName, m.Mode, Bounds: m.Bounds)).ToList();
+
+    public IReadOnlyList<RectD> ActiveSnugBounds() => _ready.Values
+        .Select(s => _topology.Online(s.Target)?.Bounds)
+        .Where(b => b is not null)
+        .Select(b => b!.Value)
+        .ToList();
+
+    public Task<bool> PlaceDisplaysAsync(IReadOnlyDictionary<uint, PointD> origins, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (origins.Count == 0) return Task.FromResult(false);
+        var restorableById = _topology.Active()
+            .Where(PhoneDisplayTopology.IsRestorable)
+            .GroupBy(m => m.StableId)
+            .ToDictionary(g => g.Key, g => g.First().DeviceName);
+        var devicePositions = new Dictionary<string, Win32.POINT>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, origin) in origins)
+        {
+            if (restorableById.TryGetValue(id, out var deviceName))
+            {
+                devicePositions[deviceName] = new Win32.POINT
+                {
+                    X = (int)Math.Round(origin.X),
+                    Y = (int)Math.Round(origin.Y)
+                };
+            }
+        }
+        return Task.FromResult(devicePositions.Count > 0 && _topology.Place(devicePositions));
+    }
 
     public Task SetModeAsync(uint displayId, DisplayModeInfo mode, bool permanently, CancellationToken ct = default)
     {

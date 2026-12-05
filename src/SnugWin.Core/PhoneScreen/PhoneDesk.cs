@@ -1053,7 +1053,10 @@ public sealed class PhoneDesk
     {
         var others = _env.Displays.OtherDisplays();
         Log.Info($"{beforeWhat}前别的屏：{(others.Count == 0 ? "没有" : string.Join("、", others.Select(o => $"{o.FriendlyName} {o.Mode}")))}");
-        return new Surroundings(await _env.Windows.SnapshotAsync(), others);
+        var snug = new Dictionary<uint, RectD>();
+        if (_display is { } active && _env.Displays.BoundsOf(active.Id) is { } bounds)
+            snug[active.Id] = bounds;
+        return new Surroundings(await _env.Windows.SnapshotAsync(), others, snug);
     }
 
     private async Task SettleAsync(Surroundings before, string afterWhat, bool permanently)
@@ -1077,7 +1080,62 @@ public sealed class PhoneDesk
                 await _env.Displays.SetModeAsync(was.DisplayId, was.Mode, permanently);
             await _env.Timeline.SleepAsync(TopologySettle);
         }
-        await _env.Windows.RestoreAsync(before.Windows, _touch?.PlacedWindowKey);
+
+        await RestorePositionsAsync(before, afterWhat);
+
+        var wasBounds = new Dictionary<uint, RectD>();
+        foreach (var o in before.Others)
+            wasBounds.TryAdd(o.DisplayId, o.Bounds);
+        var nowBounds = new Dictionary<uint, RectD>();
+        foreach (var o in _env.Displays.OtherDisplays())
+            nowBounds.TryAdd(o.DisplayId, o.Bounds);
+        foreach (var (id, bounds) in before.Snug)
+        {
+            wasBounds[id] = bounds;
+            if (_env.Displays.BoundsOf(id) is { } currentBounds)
+                nowBounds[id] = currentBounds;
+        }
+
+        var windows = ScreenSet.Following(before.Windows, wasBounds, nowBounds);
+        await _env.Windows.RestoreAsync(windows, _touch?.PlacedWindowKey);
+    }
+
+    private async Task RestorePositionsAsync(Surroundings before, string afterWhat)
+    {
+        var others = _env.Displays.OtherDisplays();
+        var snug = _env.Displays.ActiveSnugBounds().ToList();
+        if (_display is { } active && _env.Displays.BoundsOf(active.Id) is { } activeBounds
+            && !snug.Contains(activeBounds))
+        {
+            snug.Add(activeBounds);
+        }
+
+        var drift = ScreenSet.Drift(before.Others, others, snug);
+        var names = new Dictionary<uint, string>();
+        var nowOrigins = new Dictionary<uint, PointD>();
+        foreach (var o in others)
+        {
+            names.TryAdd(o.DisplayId, o.FriendlyName);
+            nowOrigins.TryAdd(o.DisplayId, o.Bounds.Origin);
+        }
+
+        if (drift.Yielded.Count > 0)
+        {
+            var yieldedNames = string.Join("、", drift.Yielded.Select(id => names.TryGetValue(id, out var n) ? n : $"#{id}"));
+            Log.Info($"{afterWhat}时系统挪了 {yieldedNames}，摆回去会和别的屏叠上（在给 Snug 的屏让地方），不摆");
+        }
+        if (drift.Moves.Count == 0) return;
+
+        var detail = string.Join("、", drift.Moves.OrderBy(kv => kv.Key).Select(kv =>
+        {
+            var name = names.TryGetValue(kv.Key, out var n) ? n : $"#{kv.Key}";
+            var cur = nowOrigins.TryGetValue(kv.Key, out var pt) ? pt : PointD.Zero;
+            return $"{name} ({(int)cur.X},{(int)cur.Y}) -> ({(int)kv.Value.X},{(int)kv.Value.Y})";
+        }));
+        Log.Info($"{afterWhat}时系统把别的屏摆到了给这组屏幕记的位置，摆回{afterWhat}前的相对位置（{detail}）");
+        TopologyChanging?.Invoke();
+        if (await _env.Displays.PlaceDisplaysAsync(drift.Moves))
+            await _env.Timeline.SleepAsync(TopologySettle);
     }
 
     private async Task ReshapeAsync(uint id)
@@ -1390,7 +1448,10 @@ public sealed class PhoneDesk
     private void RemoveClosing(WindowKey key) =>
         _core.UpdateClosing(set => { set.Remove(key); return set; });
 
-    private sealed record Surroundings(Dictionary<WindowKey, RectD> Windows, IReadOnlyList<OtherDisplay> Others);
+    private sealed record Surroundings(
+        Dictionary<WindowKey, RectD> Windows,
+        IReadOnlyList<OtherDisplay> Others,
+        IReadOnlyDictionary<uint, RectD> Snug);
     private sealed record Retiring(uint Id, Surroundings Before, bool Permanently);
 
     private readonly record struct WatchedKey(bool IsQuit, int Pid, WindowKey Window)

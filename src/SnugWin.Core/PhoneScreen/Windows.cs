@@ -75,4 +75,5 @@ public sealed record OtherDisplay(
     string DeviceName,
     string FriendlyName,
     DisplayModeInfo Mode,
-    bool Asleep = false);
+    bool Asleep = false,
+    RectD Bounds = default);

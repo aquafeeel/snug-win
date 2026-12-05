@@ -73,6 +73,51 @@ internal sealed unsafe record CcdTopology(Win32.DISPLAYCONFIG_PATH_INFO[] Paths,
         return name;
     }
 
+    public bool Place(IReadOnlyDictionary<string, Win32.POINT> devicePositions)
+    {
+        if (devicePositions.Count == 0) return false;
+        var active = Paths.Where(IsActive).ToList();
+        if (active.Count == 0 || active.Any(p => !HasSourceMode(p))) return false;
+
+        var modes = (Win32.DISPLAYCONFIG_MODE_INFO[])Modes.Clone();
+        bool changed = false;
+        var touchedSources = new HashSet<uint>();
+        foreach (var path in active)
+        {
+            string source = SourceName(path.sourceInfo);
+            if (source.Length == 0 || !devicePositions.TryGetValue(source, out var pos)) continue;
+
+            uint idx = path.sourceInfo.modeInfoIdx;
+            if (!touchedSources.Add(idx)) continue;
+
+            ref var srcMode = ref modes[idx].info.sourceMode;
+            if (srcMode.position.X == pos.X && srcMode.position.Y == pos.Y) continue;
+            srcMode.position = pos;
+            changed = true;
+        }
+        if (!changed) return false;
+
+        bool hasOriginZero = active.Any(p =>
+        {
+            var pos = modes[p.sourceInfo.modeInfoIdx].info.sourceMode.position;
+            return pos.X == 0 && pos.Y == 0;
+        });
+        if (!hasOriginZero) return false;
+
+        int error = Win32.SetDisplayConfig(
+            (uint)active.Count, active.ToArray(),
+            (uint)modes.Length, modes,
+            Win32.SDC_USE_SUPPLIED_DISPLAY_CONFIG | Win32.SDC_APPLY | Win32.SDC_SAVE_TO_DATABASE);
+        if (error != 0)
+        {
+            error = Win32.SetDisplayConfig(
+                (uint)active.Count, active.ToArray(),
+                (uint)modes.Length, modes,
+                Win32.SDC_USE_SUPPLIED_DISPLAY_CONFIG | Win32.SDC_APPLY);
+        }
+        return error == 0;
+    }
+
     private static bool SameActivePaths(List<Win32.DISPLAYCONFIG_PATH_INFO> baseline, List<Win32.DISPLAYCONFIG_PATH_INFO> current)
     {
         if (baseline.Count != current.Count) return false;
