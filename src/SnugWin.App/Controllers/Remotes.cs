@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Remote;
+using SnugWin.Core.Session;
 using SnugWin.Core.Touch;
 using SnugWin.Windows.Sensing;
 
@@ -13,17 +15,25 @@ namespace SnugWin.App.Controllers;
 /// </summary>
 internal sealed class Remotes
 {
+    /// <summary>
+    /// Unconfigured screens fit against UU远程 so existing users retain identical aspect ratios
+    /// regardless of adapter registration order.
+    /// </summary>
+    public static readonly RemoteIdentity DefaultFit = UURemote.Identity;
+
     public UURemoteAdapter UU { get; } = new();
     public CrossDeskRemoteAdapter CrossDesk { get; } = new();
     public AskLinkRemoteAdapter AskLink { get; } = new();
     public RustDeskRemoteAdapter RustDesk { get; } = new();
     public IReadOnlyList<IRemoteAdapter> All { get; }
+    public FitRemotes FitRemotes { get; }
     public IReadOnlyList<string> AllProcessNames { get; }
     public IReadOnlyList<Func<ITouchNormalizer>> NormalizerFactories { get; }
 
     public Remotes()
     {
         All = [UU, CrossDesk, AskLink, RustDesk];
+        FitRemotes = new FitRemotes(All.Select(a => a.Identity).ToArray(), DefaultFit);
         AllProcessNames = All
             .SelectMany(a => a.Identity.ProcessNames)
             .Distinct(StringComparer.OrdinalIgnoreCase)

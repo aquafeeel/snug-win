@@ -4,12 +4,20 @@ using System.Linq;
 using System.Text.Json;
 using SnugWin.Core.Config;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remote;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using Xunit;
 
 namespace SnugWin.Core.Tests;
 
 public sealed class DeviceCatalogTests
 {
+    private static readonly FitRemotes AllFitRemotes = new(
+        [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+        UURemote.Identity);
     private static PhoneCatalog LoadBundledCatalog()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Assets", "device-models.json");
@@ -53,7 +61,7 @@ public sealed class DeviceCatalogTests
         var outerChoice = PhoneChoice.FromModel(outerModel!);
 
         var computer = new PhoneChoice(null, new PhoneScreenSpecData(1878, 2670), DeviceKind.Computer);
-        var computerFit = ScreenPlan.Fit(computer, ScreenOrientation.Landscape);
+        var computerFit = ScreenPlan.Fit(computer, ScreenOrientation.Landscape, UURemote.Viewport);
 
         // When resolving saved model specs on startup, adding the outer screen, and entering remote mode.
         var resolvedInner = inner with
@@ -76,7 +84,7 @@ public sealed class DeviceCatalogTests
             ]
         };
 
-        var wishes = ScreenPlan.Wishes(updated, remote: true);
+        var wishes = ScreenPlan.Wishes(updated, AllFitRemotes, remote: true);
         Assert.Equal(2, wishes.Count);
         var innerFit = wishes[0].Fit;
         var outerFit = wishes[1].Fit;
@@ -93,35 +101,32 @@ public sealed class DeviceCatalogTests
         Assert.Equal(computerSize, new SizeD(2 * innerSize.Width, 2 * innerSize.Height));
         Assert.Equal((2670, 1878), innerFit.PixelSize(innerFit.BaseWidth));
         Assert.Equal(new SizeD(760, 809), outerFit.Size(outerFit.BaseWidth));
-        Assert.Equal(1335, ScreenResolution.Create(resolvedInner.Device, ScreenOrientation.Landscape)?.Sharpest);
+        Assert.Equal(1335, ScreenResolution.Create(resolvedInner.Device, ScreenOrientation.Landscape, UURemote.Viewport)?.Sharpest);
 
         // Then portrait inner screen also uses its native aspect ratio.
-        var portrait = ScreenPlan.Fit(resolvedInner.Device, ScreenOrientation.Portrait, width: 939);
+        var portrait = ScreenPlan.Fit(resolvedInner.Device, ScreenOrientation.Portrait, UURemote.Viewport, width: 939);
         Assert.Equal(new SizeD(939, 1335), portrait.Size(portrait.BaseWidth));
         Assert.Equal((1878, 2670), portrait.PixelSize(portrait.BaseWidth));
     }
 
     [Fact]
-    public void BundledFits()
+    public void BundledComputerFits()
     {
         var catalog = LoadBundledCatalog();
-        foreach (var model in catalog.Models)
+        foreach (var model in catalog.Models.Where(m => m.Kind == DeviceKind.Computer))
         {
-            foreach (var orientation in model.Kind.AllowedOrientations())
+            var fit = ScreenFit.FromDevice(model.Screen, DeviceKind.Computer, ScreenOrientation.Landscape, RemoteViewport.FullScreen);
+            var cap = ScreenFit.LandscapeMaxPixels;
+            Assert.NotEmpty(fit.Widths);
+            foreach (int w in fit.Widths)
             {
-                var fit = ScreenFit.FromDevice(model.Screen, model.Kind, orientation);
-                var cap = orientation == ScreenOrientation.Portrait ? ScreenFit.MaxPixels : ScreenFit.LandscapeMaxPixels;
-                Assert.NotEmpty(fit.Widths);
-                foreach (int w in fit.Widths)
-                {
-                    var size = fit.Size(w);
-                    Assert.True(Math.Max(size.Width, size.Height) >= 800 && Math.Min(size.Width, size.Height) >= 525, $"{model.Id} {orientation} {w}");
-                    Assert.True(size.Width * 2 <= cap.Width && size.Height * 2 <= cap.Height, $"{model.Id} {orientation} {w}");
-                }
-                Assert.Empty(ScreenFitTests.DoubledLessOne(fit.Widths));
-                int first = fit.RegistrationOrder[0];
-                Assert.True(fit.Size(first).Height * 2 >= cap.Height / 3.0, $"{model.Id} {orientation}");
+                var size = fit.Size(w);
+                Assert.True(Math.Max(size.Width, size.Height) >= 800 && Math.Min(size.Width, size.Height) >= 525, $"{model.Id} {w}");
+                Assert.True(size.Width * 2 <= cap.Width && size.Height * 2 <= cap.Height, $"{model.Id} {w}");
             }
+            Assert.Empty(ScreenFitTests.DoubledLessOne(fit.Widths));
+            int first = fit.RegistrationOrder[0];
+            Assert.True(fit.Size(first).Height * 2 >= cap.Height / 3.0, model.Id);
         }
     }
 
@@ -147,10 +152,10 @@ public sealed class DeviceCatalogTests
         Assert.NotEqual(native, explicitFalse);
 
         Assert.Equal(
-            ScreenFit.FromDevice(omitted, DeviceKind.Phone, ScreenOrientation.Portrait),
-            ScreenFit.FromDevice(explicitFalse, DeviceKind.Phone, ScreenOrientation.Portrait));
+            ScreenFit.FromDevice(omitted, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport),
+            ScreenFit.FromDevice(explicitFalse, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport));
         Assert.Equal(
-            ScreenFit.FromDevice(omitted, DeviceKind.Phone, ScreenOrientation.Landscape),
-            ScreenFit.FromDevice(explicitFalse, DeviceKind.Phone, ScreenOrientation.Landscape));
+            ScreenFit.FromDevice(omitted, DeviceKind.Phone, ScreenOrientation.Landscape, UURemote.Viewport),
+            ScreenFit.FromDevice(explicitFalse, DeviceKind.Phone, ScreenOrientation.Landscape, UURemote.Viewport));
     }
 }

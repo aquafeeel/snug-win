@@ -20,13 +20,22 @@ public static class RustDeskRemote
         "rustdesk.exe"
     ];
 
+    /// <summary>
+    /// RustDesk 1.5.3 viewport insets (in device points, CanvasModel.getSize):
+    /// landscape phone leaves ~62pt horizontal safe areas on each side; portrait phones taller than 2:1
+    /// clamp to 2:1 regardless of top safe-area inset; tablets use full screen (toolbar overlays picture).
+    /// </summary>
+    public static readonly RemoteViewport Viewport = new(
+        PhoneLandscape: new ViewportInsets(Horizontal: 2 * 62));
+
     public static readonly RemoteIdentity Identity = new(
         LogName: "RustDesk",
         DisplayName: "RustDesk",
         ProcessNames: ProcessNames,
         ScreenDiscovery: ScreenDiscovery.Anytime,
         OpensOnMainScreen: true,
-        NormalizerFactory: static () => new RustDeskTouch());
+        NormalizerFactory: static () => new RustDeskTouch(),
+        Viewport: Viewport);
 
     public static bool MatchesInjectorExecutable(string? executablePath)
     {

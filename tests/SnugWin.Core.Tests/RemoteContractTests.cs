@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Remote;
@@ -473,6 +474,55 @@ public sealed class RemoteContractTests
 
         foreach (var obs in new[] { driver.Idle(), driver.Unreadable(), driver.Connected(["iPhone"]), driver.Streaming(79u) })
             Assert.False(string.IsNullOrWhiteSpace(obs.Evidence));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllDrivers))]
+    public void Viewport_LeavesUsableScreen(IRemoteContractDriver driver)
+    {
+        (DeviceKind Kind, ScreenOrientation Orientation, double Width, double Height)[] held =
+        [
+            (DeviceKind.Phone, ScreenOrientation.Portrait, 400, 870),
+            (DeviceKind.Phone, ScreenOrientation.Landscape, 870, 400),
+            (DeviceKind.Tablet, ScreenOrientation.Portrait, 820, 1180),
+            (DeviceKind.Tablet, ScreenOrientation.Landscape, 1180, 820)
+        ];
+
+        foreach (var (kind, orientation, w, h) in held)
+        {
+            var insets = driver.Identity.Viewport.Insets(kind, orientation);
+            Assert.True(insets.Horizontal >= 0 && insets.Vertical >= 0, $"{driver.Identity.LogName} {kind} {orientation}");
+            Assert.True(
+                w - insets.Horizontal > w / 2.0 && h - insets.Vertical > h / 2.0,
+                $"{driver.Identity.LogName} {kind} {orientation}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllDrivers))]
+    public void CatalogFits_ProduceValidHiDpiSteps(IRemoteContractDriver driver)
+    {
+        var catalog = PhoneCatalog.LoadFromFile(Path.Combine(AppContext.BaseDirectory, "Assets", "device-models.json"));
+        foreach (var model in catalog.Models.Where(m => m.Kind.IsTouch()))
+        {
+            foreach (var orientation in Enum.GetValues<ScreenOrientation>())
+            {
+                var fit = ScreenFit.FromDevice(model.Screen, model.Kind, orientation, driver.Identity.Viewport);
+                var cap = orientation == ScreenOrientation.Portrait ? ScreenFit.MaxPixels : ScreenFit.LandscapeMaxPixels;
+                Assert.NotEmpty(fit.Widths);
+                foreach (int width in fit.Widths)
+                {
+                    var size = fit.Size(width);
+                    string label = $"{driver.Identity.LogName} {model.Id} {orientation} {width}";
+                    Assert.True(Math.Max(size.Width, size.Height) >= 800 && Math.Min(size.Width, size.Height) >= 525, label);
+                    Assert.True(size.Width * 2 <= cap.Width && size.Height * 2 <= cap.Height, label);
+                }
+                int first = fit.RegistrationOrder[0];
+                Assert.True(
+                    fit.Size(first).Height * 2 >= cap.Height / 3.0,
+                    $"{driver.Identity.LogName} {model.Id} {orientation}");
+            }
+        }
     }
 
     [Fact]

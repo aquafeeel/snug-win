@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
 using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using SnugWin.Core.Touch;
@@ -154,14 +157,16 @@ public sealed class UpstreamV27SyncTests : IDisposable
             .WithScreenAdded(ScreenOrientation.Landscape, tablet, "副屏")
             .WithMainScreen(ScreenConfig.LegacyPhoneId);
 
+        var fitRemotes = new FitRemotes([UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity], UURemote.Identity);
+
         // Not remote: only persistent MainScreen is wished
-        var idleWishes = ScreenPlan.Wishes(cfg, remote: false);
+        var idleWishes = ScreenPlan.Wishes(cfg, fitRemotes, remote: false);
         Assert.Single(idleWishes);
         Assert.Equal(ScreenConfig.LegacyPhoneId, idleWishes[0].Id);
         Assert.True(idleWishes[0].IsMain);
 
         // Remote: both enabled screens are wished
-        var remoteWishes = ScreenPlan.Wishes(cfg, remote: true);
+        var remoteWishes = ScreenPlan.Wishes(cfg, fitRemotes, remote: true);
         Assert.Equal(2, remoteWishes.Count);
         Assert.True(remoteWishes[0].IsMain);
         Assert.False(remoteWishes[1].IsMain);
@@ -169,7 +174,7 @@ public sealed class UpstreamV27SyncTests : IDisposable
         // Removing or disabling MainScreen clears it cleanly
         var disabled = cfg.WithScreenUpdated(ScreenConfig.LegacyPhoneId, s => s with { Enabled = false });
         Assert.Null(disabled.MainScreen);
-        Assert.Empty(ScreenPlan.Wishes(disabled, remote: false));
+        Assert.Empty(ScreenPlan.Wishes(disabled, fitRemotes, remote: false));
     }
 
     private sealed class FakeTimeline : ITimeline

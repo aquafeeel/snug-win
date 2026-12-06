@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SnugWin.Core.Config;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Session;
 using SnugWin.Core.Touch;
 using Xunit;
 
@@ -255,7 +256,7 @@ public sealed class ComprehensiveStateTests
         int phoneW,
         int phoneH)
     {
-        var fit = ScreenFit.FromPhone(new PhoneScreenSpecData(phoneW, phoneH));
+        var fit = ScreenFit.FromDevice(new PhoneScreenSpecData(phoneW, phoneH), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         var (designW, designH, scale) = ScreenFit.ComputePreviewLayout(new SizeD(workW, workH), fit);
 
         Assert.InRange(scale, 0.35, 0.84);

@@ -168,7 +168,7 @@ public sealed class GeometryAndSessionExpandedTests
     [InlineData("1080x2400", 1080, 2400)]
     public void ScreenFit_FromArbitraryPortraitSizesProducesValidBaseWidth(string _, int w, int h)
     {
-        var fit = ScreenFit.FromPhone(new PhoneScreenSpecData(w, h));
+        var fit = ScreenFit.FromDevice(new PhoneScreenSpecData(w, h), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.InRange(fit.BaseWidth, ScreenFit.MinWidth, ScreenFit.MaxWidth);
         Assert.True(fit.Size(fit.BaseWidth).Height >= ScreenFit.MinHeight);
     }

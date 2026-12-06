@@ -7,6 +7,10 @@ using System.Threading.Tasks;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using Xunit;
 
 namespace SnugWin.Core.Tests;
@@ -145,7 +149,8 @@ public sealed class ComputerLibraryTests : IDisposable
             ]
         }.Sanitize();
 
-        var wishes = ScreenPlan.Wishes(cfg, remote: true);
+        var fitRemotes = new FitRemotes([UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity], UURemote.Identity);
+        var wishes = ScreenPlan.Wishes(cfg, fitRemotes, remote: true);
         Assert.Single(wishes);
         Assert.Equal(ScreenBehavior.Desktop, wishes[0].Behavior);
 

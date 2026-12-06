@@ -108,6 +108,7 @@ public sealed class AppController : ILogSink
     public bool ManualOverride => _remotes.UU.ManualOverride;
     public bool KeepScreensReady => _config.KeepScreensReady;
     public IReadOnlyList<RemoteIdentity> RegisteredRemotes => _remotes.All.Select(a => a.Identity).ToList();
+    public FitRemotes FitRemotes => _remotes.FitRemotes;
     public IReadOnlyList<string> PerConnectionRemotes => _perConnectionRemotes;
     public RemoteIdentity? ScreensUnseenBy => _screensUnseenBy;
     public bool IsLegacyCrossDeskDetected => _remotes.CrossDesk.IsLegacyVersion;
@@ -144,6 +145,14 @@ public sealed class AppController : ILogSink
     public IReadOnlyList<AppInfo> InstalledApps => _installedApps;
     public IReadOnlyDictionary<WindowKey, WindowSpot> WindowSpots => _windowSpots;
     public ScreenDiscovery ActiveOwnerDiscovery => _session.Owner?.ScreenDiscovery ?? ScreenDiscovery.Anytime;
+
+    public ScreenFit FitOf(ScreenConfig screen) => ScreenPlan.FitOf(screen, FitRemotes);
+    public ScreenResolution? ResolutionOf(ScreenConfig screen) => ScreenPlan.ResolutionOf(screen, FitRemotes);
+    public bool UsesDefaultResolution(ScreenConfig screen) => ScreenPlan.UsesDefaultResolution(screen, FitRemotes);
+    public string ResolutionLabel(ScreenConfig screen) => ScreenPlan.ResolutionLabel(screen, FitRemotes);
+    public string SizeText(ScreenConfig screen) => ScreenPlan.SizeText(screen, FitRemotes);
+    public RemoteIdentity FitRemoteOf(ScreenConfig screen) => FitRemotes.RemoteFor(screen);
+    public string FitRemoteName(ScreenConfig screen) => FitRemoteOf(screen).DisplayName;
 
     public string GetDisplayLabel(uint displayId) =>
         _displayLabels.TryGetValue(displayId, out var label) && !string.IsNullOrWhiteSpace(label)
@@ -322,7 +331,7 @@ public sealed class AppController : ILogSink
 
             MaybeAutoMatchControllerModel(now);
 
-            var rawWishes = ScreenPlan.Wishes(_config, remote, preview: false);
+            var rawWishes = ScreenPlan.Wishes(_config, FitRemotes, remote, preview: false);
             bool wantsTouch = ManualOverride
                               || ControllerClassifier.WantsPhoneScreen(_session.EpisodeControllers(now));
             _desks.SetWishes(ScreenPlan.ForController(rawWishes, wantsTouch, remote));
@@ -1254,9 +1263,34 @@ public sealed class AppController : ILogSink
 
     public void SelectScreenDevice(string screenId, PhoneChoice choice)
     {
+        var current = GetScreenConfig(screenId);
         var resolved = Catalog.Resolve(choice);
+        if (current is not null)
+        {
+            var next = current.WithDevice(resolved);
+            var nextFit = ScreenPlan.FitOf(next, FitRemotes);
+            string reset = current.BaseWidth is null ? string.Empty : "，分辨率回到默认";
+            Log.Info($"虚拟屏「{current.Name}」型号 → {resolved.Model ?? resolved.Kind.DisplayName()}（{nextFit}）{reset}");
+        }
         _config = _config.WithScreenUpdated(screenId, s => s.WithDevice(resolved));
         _configStore.Save(_config);
+        OnTick();
+        RefreshPreviewIfOpen(screenId);
+        UiStateChanged?.Invoke();
+    }
+
+    public void SetScreenFitRemote(string screenId, string fitRemoteLogName)
+    {
+        var current = GetScreenConfig(screenId);
+        var nextRemote = FitRemotes.All.FirstOrDefault(r => string.Equals(r.LogName, fitRemoteLogName, StringComparison.OrdinalIgnoreCase));
+        if (current is null || nextRemote is null || Equals(FitRemotes.RemoteFor(current), nextRemote))
+            return;
+
+        var updated = current with { FitRemote = nextRemote.LogName };
+        var nextFit = ScreenPlan.FitOf(updated, FitRemotes);
+        _config = _config.WithScreenUpdated(screenId, s => s with { FitRemote = nextRemote.LogName });
+        _configStore.Save(_config);
+        Log.Info($"虚拟屏「{current.Name}」适配远控 → {nextRemote.DisplayName}（{nextFit}）");
         OnTick();
         RefreshPreviewIfOpen(screenId);
         UiStateChanged?.Invoke();
@@ -1265,13 +1299,15 @@ public sealed class AppController : ILogSink
     public void SetScreenResolution(string screenId, int? baseWidth)
     {
         var current = GetScreenConfig(screenId);
-        if (current?.Resolution is not { } res) return;
+        if (current is null || ScreenPlan.ResolutionOf(current, FitRemotes) is not { } res) return;
         int? stored = baseWidth is { } w ? res.Stored(res.WidthFromStored(w)) : null;
         if (current.BaseWidth == stored) return;
 
+        var next = current with { BaseWidth = stored };
+        var nextFit = ScreenPlan.FitOf(next, FitRemotes);
         _config = _config.WithScreenUpdated(screenId, s => s with { BaseWidth = stored });
         _configStore.Save(_config);
-        Log.Info($"虚拟屏「{current.Name}」分辨率 → {(stored is { } v ? res.SizeText(v) : "默认")}");
+        Log.Info($"虚拟屏「{current.Name}」分辨率 → {(stored is { } v ? res.SizeText(v) : "默认")}（{nextFit}）");
         OnTick();
         RefreshPreviewIfOpen(screenId);
         UiStateChanged?.Invoke();
@@ -1288,7 +1324,7 @@ public sealed class AppController : ILogSink
                 var wa = System.Windows.SystemParameters.WorkArea;
                 _previewHomeWindow.ApplyPreviewLayout(
                     new SizeD(wa.Width, wa.Height),
-                    ScreenPlan.FitOf(target),
+                    ScreenPlan.FitOf(target, FitRemotes),
                     target.Device);
             }
         }
@@ -1302,12 +1338,16 @@ public sealed class AppController : ILogSink
         UiStateChanged?.Invoke();
     }
 
-    public bool AddScreen(SnugWin.Core.PhoneScreen.ScreenOrientation orientation, PhoneChoice device, string? name = null)
+    public bool AddScreen(SnugWin.Core.PhoneScreen.ScreenOrientation orientation, PhoneChoice device, string? name = null, string? fitRemote = null)
     {
         if (ConfiguredScreens.Count >= ScreenConfig.Limit) return false;
         var resolved = Catalog.Resolve(device);
-        _config = _config.WithScreenAdded(orientation, resolved, name);
+        var beforeIds = _config.EffectiveScreens().Select(s => s.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _config = _config.WithScreenAdded(orientation, resolved, name, fitRemote);
         _configStore.Save(_config);
+        var added = _config.EffectiveScreens().LastOrDefault(s => !beforeIds.Contains(s.Id));
+        if (added is not null)
+            Log.Info($"新增虚拟屏「{added.Name}」（{ScreenPlan.FitOf(added, FitRemotes)}）");
         OnTick();
         UiStateChanged?.Invoke();
         return true;
@@ -1331,7 +1371,7 @@ public sealed class AppController : ILogSink
         SyncHookNormalizerSource();
         BringCursorHome(includePersistentMain: true);
         bool remote = _session.InEpisode || ManualOverride;
-        _desks.SetWishes(ScreenPlan.ForController(ScreenPlan.Wishes(_config, remote), ManualOverride, remote));
+        _desks.SetWishes(ScreenPlan.ForController(ScreenPlan.Wishes(_config, FitRemotes, remote), ManualOverride, remote));
         _desks.SetRemote(_session.InEpisode);
         NotifySummary();
         UiStateChanged?.Invoke();
@@ -1597,7 +1637,7 @@ public sealed class AppController : ILogSink
         var wa = System.Windows.SystemParameters.WorkArea;
         _previewHomeWindow.ApplyPreviewLayout(
             new SizeD(wa.Width, wa.Height),
-            ScreenPlan.FitOf(targetScreen),
+            ScreenPlan.FitOf(targetScreen, FitRemotes),
             targetScreen.Device);
         _previewHomeWindow.SyncState();
         if (!_previewHomeWindow.IsVisible)

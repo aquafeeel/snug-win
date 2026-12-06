@@ -7,12 +7,19 @@ using System.Threading.Tasks;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using Xunit;
 
 namespace SnugWin.Core.Tests;
 
 public sealed class MultiScreenSyncTests : IDisposable
 {
+    private static readonly FitRemotes AllFitRemotes = new(
+        [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+        UURemote.Identity);
     private readonly string _tempDir;
     private readonly SnugPaths _paths;
 
@@ -90,11 +97,13 @@ public sealed class MultiScreenSyncTests : IDisposable
         var phoneFitPortrait = ScreenFit.FromDevice(
             new PhoneScreenSpecData(1206, 2622, 402),
             DeviceKind.Phone,
-            ScreenOrientation.Portrait);
+            ScreenOrientation.Portrait,
+            UURemote.Viewport);
         var phoneFitLandscape = ScreenFit.FromDevice(
             new PhoneScreenSpecData(1206, 2622, 402),
             DeviceKind.Phone,
-            ScreenOrientation.Landscape);
+            ScreenOrientation.Landscape,
+            UURemote.Viewport);
 
         Assert.Equal(ScreenOrientation.Portrait, phoneFitPortrait.Orientation);
         Assert.Equal(ScreenOrientation.Landscape, phoneFitLandscape.Orientation);
@@ -105,7 +114,8 @@ public sealed class MultiScreenSyncTests : IDisposable
         var tabletFit = ScreenFit.FromDevice(
             new PhoneScreenSpecData(1668, 2388, 834),
             DeviceKind.Tablet,
-            ScreenOrientation.Landscape);
+            ScreenOrientation.Landscape,
+            UURemote.Viewport);
         Assert.Equal(DeviceKind.Tablet, tabletFit.Kind);
         Assert.True(tabletFit.BaseWidth >= ScreenFit.MinLongSide);
         Assert.Equal(200, tabletFit.TargetDpiPercent(tabletFit.BaseWidth));
@@ -113,14 +123,16 @@ public sealed class MultiScreenSyncTests : IDisposable
         var comp1080 = ScreenFit.FromDevice(
             new PhoneScreenSpecData(1920, 1080),
             DeviceKind.Computer,
-            ScreenOrientation.Landscape);
+            ScreenOrientation.Landscape,
+            UURemote.Viewport);
         Assert.Single(comp1080.Widths);
         Assert.Equal(200, comp1080.TargetDpiPercent(comp1080.BaseWidth));
 
         var comp4k = ScreenFit.FromDevice(
             new PhoneScreenSpecData(3840, 2160),
             DeviceKind.Computer,
-            ScreenOrientation.Landscape);
+            ScreenOrientation.Landscape,
+            UURemote.Viewport);
         Assert.Single(comp4k.Widths);
         Assert.Equal(100, comp4k.TargetDpiPercent(comp4k.BaseWidth));
     }
@@ -176,9 +188,9 @@ public sealed class MultiScreenSyncTests : IDisposable
         // Disable the first legacy screen
         cfg = cfg.WithScreenUpdated(ScreenConfig.LegacyPhoneId, s => s with { Enabled = false });
 
-        Assert.Empty(ScreenPlan.Wishes(cfg, remote: false, preview: false));
+        Assert.Empty(ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false, preview: false));
 
-        var wishes = ScreenPlan.Wishes(cfg, remote: true);
+        var wishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true);
         Assert.Equal(2, wishes.Count);
         Assert.Equal(ScreenBehavior.Touch, wishes[0].Behavior);
         Assert.Equal(ScreenBehavior.Desktop, wishes[1].Behavior);
@@ -326,7 +338,7 @@ public sealed class MultiScreenSyncTests : IDisposable
         var cfg = new AppConfig()
             .WithScreenAdded(ScreenOrientation.Landscape, tabletChoice, "平板屏");
 
-        var wishes = ScreenPlan.Wishes(cfg, remote: true);
+        var wishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true);
         Assert.Equal(2, wishes.Count);
 
         desks.SetRemote(true);

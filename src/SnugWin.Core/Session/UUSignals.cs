@@ -7,12 +7,23 @@ namespace SnugWin.Core.Session;
 
 public static class UURemote
 {
+    /// <summary>
+    /// UU client viewport insets (in device points):
+    /// portrait phone reserves symmetric 91pt vertical toolbar bars (measured ~89pt on iPhone 17 Pro Max,
+    /// tuned to 540x950 with 2pt margin); landscape phone reserves ~82pt right toolbar + ~72pt left notch dark band;
+    /// tablets use full screen (no inset).
+    /// </summary>
+    public static readonly RemoteViewport Viewport = new(
+        PhonePortrait: new ViewportInsets(Vertical: 2 * 91),
+        PhoneLandscape: new ViewportInsets(Horizontal: 82 + 72));
+
     public static readonly RemoteIdentity Identity = new(
         LogName: "UU",
         DisplayName: "UU远程",
         ProcessNames: new[] { "GameViewer.exe", "GameViewerServer.exe", "GameViewerHealthd.exe" },
         ScreenDiscovery: ScreenDiscovery.Anytime,
-        OpensOnMainScreen: true);
+        OpensOnMainScreen: true,
+        Viewport: Viewport);
 }
 
 public enum ControllerKind

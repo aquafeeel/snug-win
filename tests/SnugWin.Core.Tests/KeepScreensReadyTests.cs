@@ -9,6 +9,10 @@ using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Remote;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using Xunit;
 
@@ -16,6 +20,9 @@ namespace SnugWin.Core.Tests;
 
 public sealed class KeepScreensReadyTests : IDisposable
 {
+    private static readonly FitRemotes AllFitRemotes = new(
+        [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+        UURemote.Identity);
     private readonly string _tempDir;
     private readonly SnugPaths _paths;
 
@@ -213,14 +220,14 @@ public sealed class KeepScreensReadyTests : IDisposable
         Assert.Equal(2, allIds.Count);
 
         // Standby without KeepScreensReady or MainScreen -> no wishes
-        Assert.Empty(ScreenPlan.Wishes(cfg, remote: false));
+        Assert.Empty(ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false));
 
         // Remote session creates all enabled screens
-        Assert.Equal(allIds, ScreenPlan.Wishes(cfg, remote: true).Select(w => w.Id));
+        Assert.Equal(allIds, ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true).Select(w => w.Id));
 
         // MainScreen stays online even when standby
         cfg = cfg.WithMainScreen(allIds[0]);
-        var mainOnly = ScreenPlan.Wishes(cfg, remote: false);
+        var mainOnly = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false);
         var mainWish = Assert.Single(mainOnly);
         Assert.Equal(allIds[0], mainWish.Id);
         Assert.True(mainWish.IsMain);
@@ -229,7 +236,7 @@ public sealed class KeepScreensReadyTests : IDisposable
 
         // WithKeepScreensReady keeps all enabled screens prepared in standby and remote
         cfg = cfg.WithMainScreen(null).WithKeepScreensReady(true);
-        var idlePrepared = ScreenPlan.Wishes(cfg, remote: false);
+        var idlePrepared = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false);
         Assert.Equal(allIds, idlePrepared.Select(w => w.Id));
         Assert.All(idlePrepared, w =>
         {
@@ -239,7 +246,7 @@ public sealed class KeepScreensReadyTests : IDisposable
         });
 
         // Preview never marks wishes as Prepared
-        var previewWishes = ScreenPlan.Wishes(cfg, remote: false, preview: true);
+        var previewWishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false, preview: true);
         Assert.Equal(2, previewWishes.Count);
         Assert.All(previewWishes, w => Assert.False(w.Prepared));
     }
@@ -301,7 +308,7 @@ public sealed class KeepScreensReadyTests : IDisposable
         var preparedId = cfg.EffectiveScreens()[1].Id;
         var mainId = ScreenConfig.LegacyPhoneId;
 
-        var remoteWishes = ScreenPlan.Wishes(cfg, remote: true);
+        var remoteWishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true);
         desks.SetRemote(true);
         desks.SetWishes(remoteWishes);
         await desks.IdleAsync();
@@ -332,7 +339,7 @@ public sealed class KeepScreensReadyTests : IDisposable
         windows.Frames[strayKey] = new RectD(prepBounds.X + 20, prepBounds.Y + 20, 400, 300);
 
         // End remote session -> SetWishes(remote: false) + SetRemote(false)
-        desks.SetWishes(ScreenPlan.Wishes(cfg, remote: false));
+        desks.SetWishes(ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false));
         desks.SetRemote(false);
         await desks.IdleAsync();
 
@@ -368,7 +375,7 @@ public sealed class KeepScreensReadyTests : IDisposable
         var desks = new DeskSet(displays, windows, new FakeApps(), _paths, timeline, defaultZoom: 2);
 
         var cfg = new AppConfig().WithKeepScreensReady(true);
-        var wishes = ScreenPlan.Wishes(cfg, remote: false);
+        var wishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: false);
 
         // Trip circuit breaker on initial creation failure
         desks.SetWishes(wishes);

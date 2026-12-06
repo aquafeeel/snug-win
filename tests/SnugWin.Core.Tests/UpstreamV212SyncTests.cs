@@ -9,6 +9,10 @@ using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
 using SnugWin.Core.Remote;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using Xunit;
 
@@ -16,6 +20,9 @@ namespace SnugWin.Core.Tests;
 
 public sealed class UpstreamV212SyncTests : IDisposable
 {
+    private static readonly FitRemotes AllFitRemotes = new(
+        [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+        UURemote.Identity);
     private readonly string _tempDir;
     private readonly SnugPaths _paths;
 
@@ -96,7 +103,7 @@ public sealed class UpstreamV212SyncTests : IDisposable
         string compId = cfg.EffectiveScreens()[1].Id;
         cfg = cfg.WithScreenUpdated(compId, s => s.WithBehavior(ScreenBehavior.Touch));
 
-        var wishes = ScreenPlan.Wishes(cfg, remote: true);
+        var wishes = ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true);
         Assert.Equal(2, wishes.Count);
         Assert.Equal(ScreenBehavior.Desktop, wishes[0].Behavior);
         Assert.Equal(ZoomGroup.Phone, wishes[0].ZoomGroup);
@@ -284,7 +291,7 @@ public sealed class UpstreamV212SyncTests : IDisposable
         var desks = new DeskSet(displays, windows, apps, _paths, new ZoomSteps(Phone: 3, Tablet: 1), timeline);
 
         var compChoice = new PhoneChoice("FHD", new PhoneScreenSpecData(1920, 1080), DeviceKind.Computer);
-        var compFit = ScreenFit.FromDevice(compChoice.Screen, DeviceKind.Computer, ScreenOrientation.Landscape);
+        var compFit = ScreenFit.FromDevice(compChoice.Screen, DeviceKind.Computer, ScreenOrientation.Landscape, RemoteViewport.FullScreen);
         var compTouchWish = new ScreenWish("comp-1", "电脑触控", compChoice, ScreenOrientation.Landscape, compFit, ScreenBehavior.Touch);
 
         desks.SetRemote(true);

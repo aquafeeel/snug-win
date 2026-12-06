@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remote;
+using SnugWin.Core.Session;
 using SnugWin.Core.Touch;
 using Xunit;
 
@@ -27,7 +29,7 @@ public sealed class ScreenFitTests
     [Fact]
     public void ShortScreen_WidensBaseWidthToMeet800Height()
     {
-        var iphone8 = ScreenFit.FromPhone(new PhoneScreenSpecData(750, 1334, 375));
+        var iphone8 = ScreenFit.FromDevice(new PhoneScreenSpecData(750, 1334, 375), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.Equal(620, iphone8.BaseWidth);
         Assert.True(iphone8.Size(620).Height >= 800);
         Assert.True(iphone8.Size(610).Height < 800);
@@ -36,11 +38,11 @@ public sealed class ScreenFitTests
     [Fact]
     public void Ratio_IsClampedBetweenOneAndTwo()
     {
-        var fold = ScreenFit.FromPhone(new PhoneScreenSpecData(1856, 2160));
+        var fold = ScreenFit.FromDevice(new PhoneScreenSpecData(1856, 2160), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.Equal(1.0, fold.Ratio);
         Assert.Equal(new SizeD(800, 800), fold.Size(fold.BaseWidth));
 
-        var tall = ScreenFit.FromPhone(new PhoneScreenSpecData(9, 30));
+        var tall = ScreenFit.FromDevice(new PhoneScreenSpecData(9, 30), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.Equal(2.0, tall.Ratio);
         Assert.Equal(new SizeD(540, 1080), tall.Size(540));
     }
@@ -117,7 +119,7 @@ public sealed class ScreenFitTests
     public void SkipsDoubledLessOne()
     {
         var ipad9 = new PhoneScreenSpecData(1620, 2160, 810);
-        var fit = ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape);
+        var fit = ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport);
         Assert.Equal(871, fit.BaseWidth);
         Assert.Equal(new SizeD(871, 653), fit.Size(fit.BaseWidth));
         Assert.Equal(1731, fit.Widths[^1]);
@@ -125,12 +127,48 @@ public sealed class ScreenFitTests
         Assert.Empty(DoubledLessOne(fit.Widths));
 
         var choice = new PhoneChoice(null, ipad9, DeviceKind.Tablet);
-        var res = ScreenResolution.Create(choice, ScreenOrientation.Landscape);
+        var res = ScreenResolution.Create(choice, ScreenOrientation.Landscape, UURemote.Viewport);
         Assert.NotNull(res);
         Assert.Equal(871, res!.MinWidth);
         Assert.Equal(1731, res.MaxWidth);
         Assert.Equal(1731, res.WidthFromStored(1741));
-        Assert.Equal(1731, ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape, width: 1741).BaseWidth);
+        Assert.Equal(1731, ScreenFit.FromDevice(ipad9, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport, width: 1741).BaseWidth);
+    }
+
+    [Fact]
+    public void Viewport_UsesRemoteViewportOrFullScreen()
+    {
+        var iPhoneAir = new PhoneScreenSpecData(1260, 2736, 420);
+        var toolbar = ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
+        var fullScreen = ScreenFit.FromDevice(iPhoneAir, DeviceKind.Phone, ScreenOrientation.Portrait, RemoteViewport.FullScreen);
+        Assert.True(Math.Abs(toolbar.Ratio - 730.0 / 420.0) < 1e-9);
+        Assert.Equal(2.0, fullScreen.Ratio);
+        Assert.Equal(toolbar.BaseWidth, fullScreen.BaseWidth);
+    }
+
+    [Fact]
+    public void ViewportExceptions_TabletDeductionAndComputerNativeUnchanged()
+    {
+        var ipad = new PhoneScreenSpecData(1640, 2360, 820);
+        var insetTop = new RemoteViewport(TabletPortrait: new ViewportInsets(Vertical: 44));
+        var tablet = ScreenFit.FromDevice(ipad, DeviceKind.Tablet, ScreenOrientation.Portrait, insetTop);
+        Assert.True(Math.Abs(tablet.Ratio - 1136.0 / 820.0) < 1e-9);
+        Assert.Equal(
+            ScreenFit.FromDevice(ipad, DeviceKind.Tablet, ScreenOrientation.Portrait, RemoteViewport.FullScreen).BaseWidth,
+            tablet.BaseWidth);
+
+        var air = new PhoneScreenSpecData(956, 1470, Notch: 33);
+        Assert.Equal(
+            ScreenFit.FromDevice(air, DeviceKind.Computer, ScreenOrientation.Landscape, RemoteViewport.FullScreen),
+            ScreenFit.FromDevice(air, DeviceKind.Computer, ScreenOrientation.Landscape, UURemote.Viewport));
+
+        var duo = new PhoneScreenSpecData(1878, 2670, 669, UsesNativeAspectRatio: true);
+        foreach (var orientation in Enum.GetValues<ScreenOrientation>())
+        {
+            Assert.Equal(
+                ScreenFit.FromDevice(duo, DeviceKind.Phone, orientation, RemoteViewport.FullScreen),
+                ScreenFit.FromDevice(duo, DeviceKind.Phone, orientation, UURemote.Viewport));
+        }
     }
 
     internal static IReadOnlyList<int> DoubledLessOne(IReadOnlyList<int> widths) =>

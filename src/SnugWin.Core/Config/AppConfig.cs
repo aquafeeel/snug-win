@@ -215,7 +215,7 @@ public sealed record AppConfig
         return list;
     }
 
-    public AppConfig WithScreenAdded(ScreenOrientation orientation, PhoneChoice device, string? name = null)
+    public AppConfig WithScreenAdded(ScreenOrientation orientation, PhoneChoice device, string? name = null, string? fitRemote = null)
     {
         var list = EffectiveScreens().ToList();
         if (list.Count >= ScreenConfig.Limit) return this;
@@ -226,7 +226,8 @@ public sealed record AppConfig
             Orientation = cleanOrientation,
             Device = device,
             Enabled = true,
-            Name = string.IsNullOrWhiteSpace(name) ? ScreenConfig.SuggestedName(device, cleanOrientation) : name.Trim()
+            Name = string.IsNullOrWhiteSpace(name) ? ScreenConfig.SuggestedName(device, cleanOrientation) : name.Trim(),
+            FitRemote = fitRemote
         }.Sanitize();
         list.Add(screen);
         return (this with { Screens = list }).Sanitize();

@@ -23,11 +23,11 @@ public partial class ResolutionWindow : Window
         _screenId = screenId;
 
         var screen = controller.GetScreenConfig(screenId);
-        var res = screen?.Resolution;
+        var res = screen is null ? null : controller.ResolutionOf(screen);
         if (screen is null || res is null)
         {
             Loaded += (_, _) => Close();
-            _resolution = ScreenResolution.Create(PhoneChoice.Standard, SnugWin.Core.PhoneScreen.ScreenOrientation.Portrait)!;
+            _resolution = ScreenResolution.Create(PhoneChoice.Standard, SnugWin.Core.PhoneScreen.ScreenOrientation.Portrait, controller.FitRemotes.Fallback.Viewport)!;
             _width = _resolution.MinWidth;
             _themeHandler = _ => { };
             return;

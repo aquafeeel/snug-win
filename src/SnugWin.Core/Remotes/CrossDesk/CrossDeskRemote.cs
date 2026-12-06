@@ -29,13 +29,25 @@ public static class CrossDeskRemote
         "crossdesk_updater.exe"
     ];
 
+    /// <summary>
+    /// CrossDesk 1.7.8+ viewport insets (in device points):
+    /// portrait phone only leaves top safe area, so >2:1 phones still clamp to 2:1 (no explicit inset);
+    /// landscape phone leaves ~62pt horizontal safe areas on each side;
+    /// tablets leave 24pt top status bar + 20pt bottom home indicator in both orientations.
+    /// </summary>
+    public static readonly RemoteViewport Viewport = new(
+        PhoneLandscape: new ViewportInsets(Horizontal: 2 * 62),
+        TabletPortrait: new ViewportInsets(Vertical: 24 + 20),
+        TabletLandscape: new ViewportInsets(Vertical: 24 + 20));
+
     public static readonly RemoteIdentity Identity = new(
         LogName: "CrossDesk",
         DisplayName: "CrossDesk",
         ProcessNames: ProcessNames,
         ScreenDiscovery: ScreenDiscovery.PerConnection,
         OpensOnMainScreen: false,
-        NormalizerFactory: static () => new CrossDeskTouch());
+        NormalizerFactory: static () => new CrossDeskTouch(),
+        Viewport: Viewport);
 
     /// <summary>
     /// Returns whether the supplied CrossDesk version string supports idle display re-listing

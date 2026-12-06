@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using SnugWin.Core.Config;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Session;
 using Xunit;
 
 namespace SnugWin.Core.Tests;
@@ -30,8 +31,8 @@ public sealed class UpstreamV273Tests
         Assert.Equal(legacyScreen, resolved.Screen);
 
         // Tablet fit does not subtract phone toolbar inset
-        var portraitFit = ScreenFit.FromDevice(resolved.Screen, resolved.Kind, ScreenOrientation.Portrait);
-        var landscapeFit = ScreenFit.FromDevice(resolved.Screen, resolved.Kind, ScreenOrientation.Landscape);
+        var portraitFit = ScreenFit.FromDevice(resolved.Screen, resolved.Kind, ScreenOrientation.Portrait, UURemote.Viewport);
+        var landscapeFit = ScreenFit.FromDevice(resolved.Screen, resolved.Kind, ScreenOrientation.Landscape, UURemote.Viewport);
         Assert.Equal(DeviceKind.Tablet, portraitFit.Kind);
         Assert.Equal(DeviceKind.Tablet, landscapeFit.Kind);
         Assert.Equal(new SizeD(600, 914), portraitFit.Size(portraitFit.BaseWidth));

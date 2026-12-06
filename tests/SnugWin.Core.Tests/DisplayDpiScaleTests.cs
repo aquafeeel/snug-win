@@ -1,4 +1,5 @@
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Session;
 using SnugWin.Windows.Display;
 using Xunit;
 
@@ -6,7 +7,7 @@ namespace SnugWin.Core.Tests;
 
 public sealed class DisplayDpiScaleTests
 {
-    private static readonly ScreenFit Fit = ScreenFit.FromPhone(new PhoneScreenSpecData(1440, 3200));
+    private static readonly ScreenFit Fit = ScreenFit.FromDevice(new PhoneScreenSpecData(1440, 3200), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
 
     [Theory]
     [InlineData(3, 100, 175)]

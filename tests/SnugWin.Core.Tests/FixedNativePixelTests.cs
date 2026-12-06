@@ -2,12 +2,19 @@ using System.Text.Json;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remotes.AskLink;
+using SnugWin.Core.Remotes.CrossDesk;
+using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Session;
 using Xunit;
 
 namespace SnugWin.Core.Tests;
 
 public sealed class FixedNativePixelTests
 {
+    private static readonly FitRemotes AllFitRemotes = new(
+        [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+        UURemote.Identity);
     private static ScreenConfig NativePhone(int width = 1440, int height = 3200) => new()
     {
         Device = new PhoneChoice(null, new PhoneScreenSpecData(width, height)),
@@ -35,11 +42,11 @@ public sealed class FixedNativePixelTests
             Assert.True(screens[0].FixedNativePixels);
             Assert.False(screens[1].FixedNativePixels);
             Assert.DoesNotContain("fixedNativePixels", JsonSerializer.Serialize(screens[1]));
-            var wishes = ScreenPlan.Wishes(saved, remote: true);
+            var wishes = ScreenPlan.Wishes(saved, AllFitRemotes, remote: true);
             Assert.Equal((1440, 3200), wishes[0].Fit.PixelSize(wishes[0].Fit.BaseWidth));
             Assert.Equal((1080, 1908), wishes[1].Fit.PixelSize(wishes[1].Fit.BaseWidth));
-            Assert.Equal(wishes[0].Fit, ScreenPlan.FitOf(screens[0]));
-            Assert.Equal(wishes[0].Fit, ScreenPlan.Wishes(saved, remote: false, preview: true)[0].Fit);
+            Assert.Equal(wishes[0].Fit, ScreenPlan.FitOf(screens[0], AllFitRemotes));
+            Assert.Equal(wishes[0].Fit, ScreenPlan.Wishes(saved, AllFitRemotes, remote: false, preview: true)[0].Fit);
         }
         finally { dir.Delete(recursive: true); }
     }
@@ -49,7 +56,7 @@ public sealed class FixedNativePixelTests
     {
         var cfg = AppConfig.FromJsonOrDefault("""{"Phone":{"screen":{"width":1440,"height":3200}}}""");
         var screen = Assert.Single(cfg.EffectiveScreens());
-        var fit = ScreenPlan.FitOf(screen);
+        var fit = ScreenPlan.FitOf(screen, AllFitRemotes);
         Assert.False(screen.FixedNativePixels);
         Assert.Equal((1080, 1908), fit.PixelSize(fit.BaseWidth));
         Assert.True(fit.Widths.Count > 1);
@@ -58,7 +65,7 @@ public sealed class FixedNativePixelTests
     [Fact]
     public void FixedLayout_UsesNativeAspectInPreviewAndNeverWidensForContent()
     {
-        var fit = ScreenPlan.FitOf(NativePhone());
+        var fit = ScreenPlan.FitOf(NativePhone(), AllFitRemotes);
         Assert.Equal(720, fit.BaseWidth);
         Assert.Equal(720, Assert.Single(fit.RegistrationOrder));
         Assert.Equal(720, Assert.Single(fit.Widths));
@@ -79,7 +86,7 @@ public sealed class FixedNativePixelTests
     {
         var rig = new DisplayOwnershipFixture { IsLegacyProtocol = legacy };
         await using var svc = rig.Service();
-        var wish = Assert.Single(ScreenPlan.Wishes(new AppConfig { Screens = [NativePhone()] }, remote: true));
+        var wish = Assert.Single(ScreenPlan.Wishes(new AppConfig { Screens = [NativePhone()] }, AllFitRemotes, remote: true));
         uint id = await svc.CreateAsync(wish.Fit, wish.Name);
         var mode = Assert.Single(Assert.Single(rig.Config).Modes);
         Assert.Equal((1440u, 3200u, 60u), (mode.Width, mode.Height, Assert.Single(mode.RefreshRates)));
@@ -101,7 +108,7 @@ public sealed class FixedNativePixelTests
         var primary = DisplayOwnershipFixture.Monitor("primary", primary: true);
         rig.Desktop.Add(primary);
         await using var svc = rig.Service();
-        var ex = await Assert.ThrowsAsync<PhoneScreenException>(() => svc.CreateAsync(ScreenPlan.FitOf(NativePhone())));
+        var ex = await Assert.ThrowsAsync<PhoneScreenException>(() => svc.CreateAsync(ScreenPlan.FitOf(NativePhone(), AllFitRemotes)));
         Assert.Equal(PhoneScreenErrorKind.CreateFailed, ex.Kind);
         Assert.Equal([0u], rig.Removes);
         Assert.Same(primary, Assert.Single(rig.Desktop));
@@ -112,15 +119,15 @@ public sealed class FixedNativePixelTests
     [Fact]
     public async Task EqualIndependentFitsDoNotRecreateButAnAdaptiveTableWithTheSameBaseDoes()
     {
-        var first = ScreenPlan.FitOf(NativePhone(1080, 2160));
-        var same = ScreenPlan.FitOf(NativePhone(1080, 2160));
+        var first = ScreenPlan.FitOf(NativePhone(1080, 2160), AllFitRemotes);
+        var same = ScreenPlan.FitOf(NativePhone(1080, 2160), AllFitRemotes);
         var adaptive = new ScreenFit(2.0);
         Assert.Equal((first.Ratio, first.BaseWidth), (adaptive.Ratio, adaptive.BaseWidth));
         Assert.Equal(first.PixelSize(first.BaseWidth), adaptive.PixelSize(adaptive.BaseWidth));
         Assert.Equal(first, same);
         Assert.Equal(first.GetHashCode(), same.GetHashCode());
         Assert.NotEqual(first, adaptive);
-        Assert.NotEqual(first, ScreenPlan.FitOf(NativePhone(1440, 2880)));
+        Assert.NotEqual(first, ScreenPlan.FitOf(NativePhone(1440, 2880), AllFitRemotes));
         var rig = new DisplayOwnershipFixture();
         await using var svc = rig.Service();
         uint id = await svc.CreateAsync(first);
@@ -141,8 +148,8 @@ public sealed class FixedNativePixelTests
     public void RatioOnlyOrUnsupportedDimensions_KeepBoundedAdaptiveModes(int width, int height)
     {
         var screen = NativePhone(width, height);
-        var fit = ScreenPlan.FitOf(screen);
-        Assert.Equal(ScreenFit.FromPhone(screen.Device.Screen), fit);
+        var fit = ScreenPlan.FitOf(screen, AllFitRemotes);
+        Assert.Equal(ScreenFit.FromDevice(screen.Device.Screen, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport), fit);
         Assert.True(fit.Widths.Count > 1);
         Assert.All(fit.RegistrationOrder.Select(fit.PixelSize), px =>
         {
@@ -156,7 +163,7 @@ public sealed class FixedNativePixelTests
     [InlineData(2160, 4320)]
     public void SupportedBounds_RemainExact(int width, int height)
     {
-        var fit = ScreenPlan.FitOf(NativePhone(width, height));
+        var fit = ScreenPlan.FitOf(NativePhone(width, height), AllFitRemotes);
         Assert.Equal((width, height), fit.PixelSize(Assert.Single(fit.RegistrationOrder)));
     }
 
@@ -169,8 +176,8 @@ public sealed class FixedNativePixelTests
     {
         var screen = NativePhone();
         screen = screen with { Device = screen.Device with { Kind = kind }, Orientation = orientation };
-        var expected = ScreenFit.FromDevice(screen.Device.Screen, kind, orientation);
-        var actual = ScreenPlan.FitOf(screen);
+        var expected = ScreenFit.FromDevice(screen.Device.Screen, kind, orientation, UURemote.Viewport);
+        var actual = ScreenPlan.FitOf(screen, AllFitRemotes);
         Assert.Equal(expected, actual);
         Assert.Equal(expected.RegistrationOrder.Select(expected.PixelSize), actual.RegistrationOrder.Select(actual.PixelSize));
     }
@@ -187,7 +194,7 @@ public sealed class FixedNativePixelTests
         Assert.Equal("keep", screen.Id);
         Assert.Equal(4, cfg.ZoomSteps);
         Assert.False(screen.FixedNativePixels);
-        Assert.Equal((1080, 1908), ScreenPlan.FitOf(screen).PixelSize(540));
+        Assert.Equal((1080, 1908), ScreenPlan.FitOf(screen, AllFitRemotes).PixelSize(540));
     }
 
     [Theory]
@@ -198,6 +205,6 @@ public sealed class FixedNativePixelTests
     public void InvalidDevice_IsNotPlannedAndDoesNotDiscardOtherScreens(string device)
     {
         var cfg = AppConfig.FromJsonOrDefault("""{"Screens":[{"id":"bad","fixedNativePixels":true,"device":DEVICE},{"id":"keep"}]}""".Replace("DEVICE", device));
-        Assert.Equal("keep", Assert.Single(ScreenPlan.Wishes(cfg, remote: true)).Id);
+        Assert.Equal("keep", Assert.Single(ScreenPlan.Wishes(cfg, AllFitRemotes, remote: true)).Id);
     }
 }

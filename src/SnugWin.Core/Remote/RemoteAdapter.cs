@@ -21,7 +21,8 @@ public sealed record RemoteIdentity(
     IReadOnlyList<string> ProcessNames,
     ScreenDiscovery ScreenDiscovery = ScreenDiscovery.Anytime,
     bool OpensOnMainScreen = false,
-    Func<ITouchNormalizer>? NormalizerFactory = null)
+    Func<ITouchNormalizer>? NormalizerFactory = null,
+    RemoteViewport Viewport = default)
 {
     public bool NeedsScreensReady => ScreenDiscovery != ScreenDiscovery.Anytime;
 

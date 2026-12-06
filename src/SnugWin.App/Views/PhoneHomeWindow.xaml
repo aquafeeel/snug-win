@@ -662,6 +662,22 @@
                                     <TextBlock Grid.Column="2" Text="›" FontSize="22" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
                                 </Grid>
                             </Button>
+                            <StackPanel x:Name="ScreenFitRemoteEntryRow">
+                                <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="18,0,0,0"/>
+                                <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnOpenFitRemotePage">
+                                    <Grid Margin="18,15">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="适配远控" FontSize="18" FontWeight="Medium" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ScreenFitRemoteValue" Grid.Column="1" Text="UU远程" FontSize="16" Foreground="{DynamicResource PhoneSecondaryText}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,8,0"/>
+                                        <TextBlock Grid.Column="2" Text="›" FontSize="22" Foreground="{DynamicResource PhoneSecondaryText}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
                             <StackPanel x:Name="ScreenResolutionEntryRow">
                                 <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="18,0,0,0"/>
                                 <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnOpenResolutionPage">
@@ -974,6 +990,53 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- INLINE FIT REMOTE PAGE -->
+        <Grid x:Name="FitRemotePageView" Visibility="Collapsed" Background="{DynamicResource PhoneBg}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="FitRemoteTopRow" Grid.Row="0" Height="56" Margin="20,12,20,0">
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Left" Click="OnOpenScreenSettingsPage">
+                    <TextBlock Text="‹ 屏幕设置" FontSize="18" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="4,10"/>
+                </Button>
+                <TextBlock Text="适配远控" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource FlatBtn}" HorizontalAlignment="Right" Click="OnCloseSubPage">
+                    <TextBlock Text="完成" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PhoneTintBlue}" VerticalAlignment="Center" Padding="8,10"/>
+                </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" PanningMode="VerticalOnly">
+                <StackPanel Margin="20,8,20,28" MaxWidth="560">
+                    <Border Background="{DynamicResource PhoneCardBg}" CornerRadius="12">
+                        <ItemsControl x:Name="FitRemoteOptionsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Rectangle Height="1" Fill="{DynamicResource PhoneDividerBrush}" Margin="20,0,0,0" Visibility="{Binding DividerVis}"/>
+                                        <Button Style="{StaticResource FlatBtn}" HorizontalContentAlignment="Stretch" Click="OnSelectFitRemote" Tag="{Binding LogName}">
+                                            <Grid Margin="20,15">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontSize="18" Foreground="{DynamicResource PhoneTextPrimary}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="✓" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PhoneTintBlue}"
+                                                           VerticalAlignment="Center" Visibility="{Binding CheckVis}"/>
+                                            </Grid>
+                                        </Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="比例贴合所选远控的画面区域，用它连接时黑边最少"
+                               FontSize="14" Foreground="{DynamicResource PhoneSecondaryText}" TextWrapping="Wrap" Margin="4,10,4,0"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -651,6 +651,7 @@
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
 
                                         <Grid Grid.Row="0">
@@ -754,7 +755,32 @@
                                             </Grid>
                                         </Border>
 
-                                        <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,-4" HorizontalAlignment="Right">
+                                        <!-- Per-Screen Fit Remote Row (phone/tablet adaptive only) -->
+                                        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,1,0,0"
+                                                Margin="0,9,0,0" Padding="0,8,0,0" Visibility="{Binding FitRemoteVisibility}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <TextBlock Text="适配远控" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}"/>
+                                                    <TextBlock Text="比例贴合其画面区域，黑边最少" FontSize="11"
+                                                               Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1" Style="{StaticResource DarkComboBox}"
+                                                          ItemsSource="{Binding FitRemoteOptions}"
+                                                          DisplayMemberPath="DisplayName"
+                                                          SelectedValuePath="LogName"
+                                                          SelectedValue="{Binding SelectedFitRemote, Mode=OneWay}"
+                                                          SelectionChanged="OnScreenFitRemoteChanged"
+                                                          Tag="{Binding Id}"
+                                                          MinWidth="112" VerticalAlignment="Center" Padding="10,4" FontSize="12"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <WrapPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,-4" HorizontalAlignment="Right">
                                             <Button Content="{Binding MainActionLabel}" Style="{StaticResource SecondaryButton}"
                                                     Padding="10,4" FontSize="11.5" Margin="0,0,6,6"
                                                     Click="OnToggleMainScreenClick" Tag="{Binding Id}"

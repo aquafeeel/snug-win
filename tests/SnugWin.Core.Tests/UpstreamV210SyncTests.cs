@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using SnugWin.Core.Config;
 using SnugWin.Core.Persistence;
 using SnugWin.Core.PhoneScreen;
+using SnugWin.Core.Remote;
+using SnugWin.Core.Session;
 using SnugWin.Core.Support;
 using SnugWin.Core.Touch;
 using Xunit;
@@ -35,14 +37,14 @@ public sealed class UpstreamV210SyncTests : IDisposable
     public void ScreenResolution_ComputerReturnsNull()
     {
         var mac = new PhoneChoice("1080P", new PhoneScreenSpecData(1080, 1920), DeviceKind.Computer);
-        Assert.Null(ScreenResolution.Create(mac, ScreenOrientation.Landscape));
+        Assert.Null(ScreenResolution.Create(mac, ScreenOrientation.Landscape, UURemote.Viewport));
     }
 
     [Fact]
     public void ScreenResolution_IPhone17ProMaxPortrait_ComputesRangeSharpestAndClarity()
     {
         var iphone = new PhoneChoice("iPhone 17 Pro Max", new PhoneScreenSpecData(1320, 2868, 440), DeviceKind.Phone);
-        var res = ScreenResolution.Create(iphone, ScreenOrientation.Portrait);
+        var res = ScreenResolution.Create(iphone, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.NotNull(res);
         Assert.Equal(540, res!.MinWidth);
         Assert.Equal(1080, res.MaxWidth);
@@ -70,7 +72,7 @@ public sealed class UpstreamV210SyncTests : IDisposable
     public void ScreenResolution_AspectRatioOnly_HasNullPixelsAndClarity()
     {
         var customRatio = new PhoneChoice(null, PhoneScreenSpecData.Custom(9, 20)!, DeviceKind.Phone);
-        var res = ScreenResolution.Create(customRatio, ScreenOrientation.Portrait);
+        var res = ScreenResolution.Create(customRatio, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.NotNull(res);
         Assert.Null(res!.Pixels);
         Assert.Null(res.Sharpest);
@@ -82,7 +84,7 @@ public sealed class UpstreamV210SyncTests : IDisposable
     {
         // Sharpest at 545 (adjacent to lower bound 540) to test both magnetic snap and endpoint reachability
         var tight = new PhoneChoice("Tight", new PhoneScreenSpecData(1090, 2400, 400), DeviceKind.Phone);
-        var res = ScreenResolution.Create(tight, ScreenOrientation.Portrait);
+        var res = ScreenResolution.Create(tight, ScreenOrientation.Portrait, UURemote.Viewport);
         Assert.NotNull(res);
         Assert.Equal(540, res!.MinWidth);
         Assert.Equal(545, res.Sharpest);
@@ -111,7 +113,7 @@ public sealed class UpstreamV210SyncTests : IDisposable
     public void ScreenResolution_StoredAndWidthFromStored_RoundTripsAndClamps()
     {
         var iphone = PhoneChoice.Standard;
-        var res = ScreenResolution.Create(iphone, ScreenOrientation.Portrait)!;
+        var res = ScreenResolution.Create(iphone, ScreenOrientation.Portrait, UURemote.Viewport)!;
 
         Assert.Null(res.Stored(res.MinWidth));
         Assert.Equal(660, res.Stored(660));
@@ -119,6 +121,26 @@ public sealed class UpstreamV210SyncTests : IDisposable
         Assert.Equal(res.MinWidth, res.WidthFromStored(100));
         Assert.Equal(res.MaxWidth, res.WidthFromStored(9999));
         Assert.Equal(660, res.WidthFromStored(660));
+    }
+
+    [Fact]
+    public void ScreenResolution_FoldableLandscape_FullScreenVsToolbarViewport()
+    {
+        var findN5 = new PhoneChoice("OPPO Find N5 内屏", new PhoneScreenSpecData(2248, 2480), DeviceKind.Phone);
+
+        var full = ScreenResolution.Create(findN5, ScreenOrientation.Landscape, RemoteViewport.FullScreen);
+        Assert.NotNull(full);
+        Assert.Equal(800, full!.MinWidth);
+        Assert.Equal(1600, full.MaxWidth);
+        Assert.Equal(1240, full.Sharpest);
+        Assert.Equal(new ResolutionClarity(ResolutionClarityKind.Soft, 64), full.ClarityAt(800));
+
+        var toolbar = ScreenResolution.Create(findN5, ScreenOrientation.Landscape, UURemote.Viewport);
+        Assert.NotNull(toolbar);
+        Assert.Equal(800, toolbar!.MinWidth);
+        Assert.Equal(1600, toolbar.MaxWidth);
+        Assert.Equal(807, toolbar.Sharpest);
+        Assert.Equal(new ResolutionClarity(ResolutionClarityKind.Soft, 99), toolbar.ClarityAt(800));
     }
 
     [Fact]
@@ -142,10 +164,10 @@ public sealed class UpstreamV210SyncTests : IDisposable
     public void ScreenFit_ChosenWidth_ClampsToValidRangeAndKeepsRatio()
     {
         var ipad = new PhoneChoice("iPad Pro 11", new PhoneScreenSpecData(1668, 2420, 834), DeviceKind.Tablet);
-        var defFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape);
-        var customFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, width: defFit.BaseWidth + 120);
-        var tooLowFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, width: 100);
-        var tooHighFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, width: 9999);
+        var defFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport);
+        var customFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport, width: defFit.BaseWidth + 120);
+        var tooLowFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport, width: 100);
+        var tooHighFit = ScreenFit.FromDevice(ipad.Screen, DeviceKind.Tablet, ScreenOrientation.Landscape, UURemote.Viewport, width: 9999);
 
         Assert.Equal(defFit.Ratio, customFit.Ratio, precision: 6);
         Assert.Equal(defFit.BaseWidth + 120, customFit.BaseWidth);
@@ -292,21 +314,21 @@ public sealed class UpstreamV210SyncTests : IDisposable
         var apps = new FakeApps();
         var timeline = new InstantTimeline();
         var iphone = new PhoneChoice("iPhone 17 Pro Max", new PhoneScreenSpecData(1320, 2868, 440), DeviceKind.Phone);
-        var defaultFit = ScreenFit.FromDevice(iphone.Screen, DeviceKind.Phone, ScreenOrientation.Portrait);
+        var defaultFit = ScreenFit.FromDevice(iphone.Screen, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         var desk = new PhoneDesk(displays, windows, apps, _paths, timeline, fit: defaultFit);
 
         desk.SetWanted(true);
         await desk.IdleAsync();
 
         // Change resolution (same aspect ratio, wider BaseWidth) -> NO Reshaped notice
-        var sharperFit = ScreenFit.FromDevice(iphone.Screen, DeviceKind.Phone, ScreenOrientation.Portrait, width: 660);
+        var sharperFit = ScreenFit.FromDevice(iphone.Screen, DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport, width: 660);
         desk.SetFit(sharperFit);
         await desk.IdleAsync();
         Assert.Null(desk.State.Notice);
         Assert.Equal(660, displays.FitOf(desk.State.DisplayId!.Value)!.BaseWidth);
 
         // Change aspect ratio (different model/ratio) -> DOES emit Reshaped notice
-        var differentRatio = ScreenFit.FromDevice(new PhoneScreenSpecData(1080, 1920, 360), DeviceKind.Phone, ScreenOrientation.Portrait);
+        var differentRatio = ScreenFit.FromDevice(new PhoneScreenSpecData(1080, 1920, 360), DeviceKind.Phone, ScreenOrientation.Portrait, UURemote.Viewport);
         desk.SetFit(differentRatio);
         await desk.IdleAsync();
         Assert.IsType<DeskNotice.Reshaped>(desk.State.Notice);

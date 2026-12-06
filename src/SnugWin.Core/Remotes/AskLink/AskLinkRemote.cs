@@ -23,6 +23,11 @@ public static class AskLinkRemote
     public static readonly CaptureSource Capture = new(MainProcess, CaptureAudio.WithPicture);
 
     /// <summary>
+    /// AskLink viewport (full screen in both orientations; client hides status and navigation bars in-session).
+    /// </summary>
+    public static readonly RemoteViewport Viewport = RemoteViewport.FullScreen;
+
+    /// <summary>
     /// AskLink enumerates displays once at connection time (PerConnection) and starts on the main display.
     /// In touch mode on mobile, single-finger swipe pans locally and hold-then-drag sends left-press/drag/up,
     /// which passes cleanly through DirectTouch to become momentum scrolling.
@@ -33,5 +38,6 @@ public static class AskLinkRemote
         ProcessNames: ProcessNames,
         ScreenDiscovery: ScreenDiscovery.PerConnection,
         OpensOnMainScreen: true,
-        NormalizerFactory: null);
+        NormalizerFactory: null,
+        Viewport: Viewport);
 }

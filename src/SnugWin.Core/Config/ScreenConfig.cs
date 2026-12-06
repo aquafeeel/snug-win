@@ -39,21 +39,17 @@ public sealed record ScreenConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ScreenBehavior? Behavior { get; init; }
 
+    /// <summary>
+    /// LogName of the remote control whose viewport area this screen fits against (null = default UU远程).
+    /// Preserved when swapping models; malformed JSON values fall back to null without quarantining config.
+    /// </summary>
+    [JsonPropertyName("fitRemote")]
+    [JsonConverter(typeof(LenientFitRemoteConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FitRemote { get; init; }
+
     [JsonIgnore]
     public ScreenBehavior EffectiveBehavior => Behavior ?? ScreenPlan.DefaultBehavior(Device.Kind);
-
-    public ScreenResolution? Resolution =>
-        FixedNativePixels && Device.Kind == DeviceKind.Phone && Orientation == ScreenOrientation.Portrait
-            ? null
-            : ScreenResolution.Create(Device, Orientation);
-
-    public bool UsesDefaultResolution =>
-        Resolution is not { } res || res.WidthFromStored(BaseWidth) == res.MinWidth;
-
-    public string ResolutionLabel =>
-        Resolution is not { } res || UsesDefaultResolution
-            ? "默认"
-            : res.SizeText(res.WidthFromStored(BaseWidth));
 
     /// <summary>
     /// Switches device model. Resets custom BaseWidth back to default only when the device actually changes;
@@ -108,14 +104,40 @@ public sealed record ScreenConfig
             ? SuggestedName(Device with { Kind = kind, Screen = screen }, orientation)
             : Name.Trim();
         int? baseWidth = kind == DeviceKind.Computer || BaseWidth is <= 0 ? null : BaseWidth;
+        string? fitRemote = string.IsNullOrWhiteSpace(FitRemote) ? null : FitRemote.Trim();
         return this with
         {
             Id = id,
             Orientation = orientation,
             Device = Device with { Kind = kind, Screen = screen },
             Name = name,
-            BaseWidth = baseWidth
+            BaseWidth = baseWidth,
+            FitRemote = fitRemote
         };
+    }
+}
+
+internal sealed class LenientFitRemoteConverter : JsonConverter<string?>
+{
+    public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string? val = reader.GetString();
+            return string.IsNullOrWhiteSpace(val) ? null : val.Trim();
+        }
+        if (reader.TokenType == JsonTokenType.Null)
+            return null;
+        reader.Skip();
+        return null;
+    }
+
+    public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options)
+    {
+        if (value is null)
+            writer.WriteNullValue();
+        else
+            writer.WriteStringValue(value);
     }
 }
 

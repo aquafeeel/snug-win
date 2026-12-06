@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SnugWin.Core.Remote;
 using SnugWin.Core.Touch;
 
 namespace SnugWin.Core.PhoneScreen;
@@ -22,8 +23,6 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
     public static readonly SizeD MaxPixels = new(MaxWidth * 2, (int)(MaxWidth * MaxRatio) * 2);
     public static readonly SizeD LandscapeMaxPixels = new(6144, 3840);
 
-    private const double UuInset = 91.0;
-    private const double UuLandscapeInsets = 82.0 + 72.0;
     private const double AssumedPoints = 400.0;
     private const double AssumedTabletPoints = 800.0;
     private const double TabletScale = 1.24;
@@ -39,7 +38,8 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
 
     public IReadOnlyList<int> RegistrationOrder => Widths.Reverse().ToList();
 
-    public static readonly ScreenFit Standard = FromPhone(PhoneChoice.Standard.Screen);
+    /// <summary>Snug panel design reference dimensions (540x950, matching iPhone 17 Pro Max on UU).</summary>
+    public static readonly ScreenFit Standard = new(950.0 / DesignWidth);
 
     public ScreenFit(double ratio, int? chosen = null)
     {
@@ -117,40 +117,92 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         Widths = [BaseWidth];
     }
 
-    internal static ScreenFit FromNativePhone(PhoneScreenSpecData? phone)
+    internal static ScreenFit FromNativePhone(PhoneScreenSpecData? phone, RemoteViewport fallbackViewport = default)
     {
         if (phone is not { IsValid: true }) return Standard;
         bool usable = phone.Width >= 480 && phone.Width <= MaxPixels.Width
             && phone.Height >= 800 && phone.Height <= MaxPixels.Height
             && phone.Height <= 3 * phone.Width && phone.Width % 2 == 0 && phone.Height % 2 == 0;
-        return usable ? new ScreenFit(phone.Width, phone.Height) : FromPhone(phone);
+        return usable
+            ? new ScreenFit(phone.Width, phone.Height)
+            : FromDevice(phone, DeviceKind.Phone, ScreenOrientation.Portrait, fallbackViewport);
     }
 
-    public static ScreenFit FromPhone(PhoneScreenSpecData phone) =>
-        FromDevice(phone, DeviceKind.Phone, ScreenOrientation.Portrait);
+    /// <summary>Whether the device/kind respects the selected remote's viewport insets.</summary>
+    public static bool FollowsViewport(PhoneScreenSpecData device, DeviceKind kind) =>
+        kind.IsTouch() && device.UsesNativeAspectRatio != true;
+
+    private static double Points(PhoneScreenSpecData device, DeviceKind kind) =>
+        device.Points ?? (kind == DeviceKind.Tablet ? AssumedTabletPoints : AssumedPoints);
+
+    private static ViewportInsets Insets(
+        PhoneScreenSpecData device,
+        DeviceKind kind,
+        ScreenOrientation orientation,
+        RemoteViewport viewport) =>
+        FollowsViewport(device, kind) ? viewport.Insets(kind, orientation) : ViewportInsets.None;
+
+    public static SizeD Held(PhoneScreenSpecData device, DeviceKind kind, ScreenOrientation orientation)
+    {
+        double points = Points(device, kind);
+        double longPts = (double)device.Height * points / device.Width;
+        return orientation == ScreenOrientation.Portrait
+            ? new SizeD(points, longPts)
+            : new SizeD(longPts, points);
+    }
+
+    public static SizeD Area(
+        PhoneScreenSpecData device,
+        DeviceKind kind,
+        ScreenOrientation orientation,
+        RemoteViewport viewport)
+    {
+        var held = Held(device, kind, orientation);
+        var insets = Insets(device, kind, orientation, viewport);
+        return new SizeD(held.Width - insets.Horizontal, held.Height - insets.Vertical);
+    }
+
+    /// <summary>
+    /// Computes viewport aspect ratio while preserving the exact 2.14 floating-point operation order
+    /// so default-fitted UU screens remain bit-for-bit unchanged across the entire device catalog.
+    /// </summary>
+    internal static double ComputeRatio(
+        PhoneScreenSpecData device,
+        DeviceKind kind,
+        ScreenOrientation orientation,
+        RemoteViewport viewport)
+    {
+        double shortSide = device.Width;
+        double longSide = device.Height;
+        double points = Points(device, kind);
+        var insets = Insets(device, kind, orientation, viewport);
+        if (insets == ViewportInsets.None)
+            return orientation == ScreenOrientation.Portrait ? longSide / shortSide : shortSide / longSide;
+        return orientation == ScreenOrientation.Portrait
+            ? (longSide / shortSide - insets.Vertical / points) / (1.0 - insets.Horizontal / points)
+            : (points - insets.Vertical) / (longSide * points / shortSide - insets.Horizontal);
+    }
 
     public static ScreenFit FromDevice(
         PhoneScreenSpecData device,
         DeviceKind kind,
         ScreenOrientation orientation,
+        RemoteViewport viewport,
         int? width = null)
     {
         double s = device.Width;
         double l = device.Height;
-        bool avoidsToolbar = device.UsesNativeAspectRatio != true;
 
         return (kind, orientation) switch
         {
             (DeviceKind.Phone, ScreenOrientation.Portrait) =>
-                new ScreenFit(
-                    l / s - (avoidsToolbar ? 2.0 * UuInset : 0.0) / (device.Points ?? AssumedPoints),
-                    width),
+                new ScreenFit(ComputeRatio(device, kind, orientation, viewport), width),
 
             (DeviceKind.Phone, ScreenOrientation.Landscape) =>
-                CreatePhoneLandscape(s, l, device.Points, avoidsToolbar, width),
+                new ScreenFit(ComputeRatio(device, kind, orientation, viewport), ScreenOrientation.Landscape, DeviceKind.Phone, null, width),
 
             (DeviceKind.Tablet, _) =>
-                CreateTablet(s, l, device.Points, orientation, width),
+                CreateTablet(device, kind, orientation, viewport, width),
 
             (DeviceKind.Computer, ScreenOrientation.Landscape) =>
                 new ScreenFit((s - (device.Notch ?? 0)) / l, ScreenOrientation.Landscape, DeviceKind.Computer, device.Height),
@@ -162,21 +214,16 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         };
     }
 
-    private static ScreenFit CreatePhoneLandscape(double shortSide, double longSide, int? pointsSpec, bool avoidsToolbar, int? chosen)
+    private static ScreenFit CreateTablet(
+        PhoneScreenSpecData device,
+        DeviceKind kind,
+        ScreenOrientation orientation,
+        RemoteViewport viewport,
+        int? chosen)
     {
-        double points = pointsSpec ?? AssumedPoints;
-        double insets = avoidsToolbar ? UuLandscapeInsets : 0.0;
-        double ratio = points / (longSide * points / shortSide - insets);
-        return new ScreenFit(ratio, ScreenOrientation.Landscape, DeviceKind.Phone, null, chosen);
-    }
-
-    private static ScreenFit CreateTablet(double shortSide, double longSide, int? pointsSpec, ScreenOrientation orientation, int? chosen)
-    {
-        double points = pointsSpec ?? AssumedTabletPoints;
-        double across = orientation == ScreenOrientation.Portrait ? points : longSide * points / shortSide;
-        double ratio = orientation == ScreenOrientation.Portrait ? longSide / shortSide : shortSide / longSide;
+        double across = Held(device, kind, orientation).Width;
         int wantedWidth = (int)Math.Round(across / TabletScale, MidpointRounding.AwayFromZero);
-        return new ScreenFit(ratio, orientation, DeviceKind.Tablet, wantedWidth, chosen);
+        return new ScreenFit(ComputeRatio(device, kind, orientation, viewport), orientation, DeviceKind.Tablet, wantedWidth, chosen);
     }
 
     public SizeD Size(int width) => _nativePixels is { } pixels

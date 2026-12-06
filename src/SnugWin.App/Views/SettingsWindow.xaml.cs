@@ -79,6 +79,9 @@ public partial class SettingsWindow : Window
         string MainActionLabel,
         string OtherOrientationLabel,
         Visibility OtherOrientationVisibility,
+        Visibility FitRemoteVisibility,
+        IReadOnlyList<RemoteIdentity> FitRemoteOptions,
+        string SelectedFitRemote,
         Visibility ResolutionVisibility,
         Visibility MainBadgeVisibility,
         Visibility ReadyBadgeVisibility,
@@ -189,12 +192,13 @@ public partial class SettingsWindow : Window
                 ?? new ScreenConfig { Device = cfg.Phone };
             var primaryDevice = primaryCfg.Device;
             PhoneModelText.Text = primaryDevice.Model ?? "自定义比例";
-            var fit = ScreenPlan.FitOf(primaryCfg);
+            var fit = _controller.FitOf(primaryCfg);
             var (pxW, pxH) = fit.PixelSize(fit.BaseWidth);
-            PhoneSpecText.Text = primaryCfg.UsesDefaultResolution
+            var primaryRes = _controller.ResolutionOf(primaryCfg);
+            PhoneSpecText.Text = _controller.UsesDefaultResolution(primaryCfg)
                 ? $"{pxW} × {pxH} · {fit.TargetDpiPercent(fit.BaseWidth)}%"
-                : $"{pxW} × {pxH} · {primaryCfg.ResolutionLabel}";
-            bool canAdjustPrimaryRes = primaryCfg.Resolution is not null;
+                : $"{pxW} × {pxH} · {_controller.ResolutionLabel(primaryCfg)}";
+            bool canAdjustPrimaryRes = primaryRes is not null;
             HomeResolutionBtn.Visibility = canAdjustPrimaryRes ? Visibility.Visible : Visibility.Collapsed;
             HomeResBtnCol.Width = canAdjustPrimaryRes ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             HomeResGapCol.Width = canAdjustPrimaryRes ? new GridLength(6) : new GridLength(0);
@@ -359,6 +363,16 @@ public partial class SettingsWindow : Window
             _controller.SetScreenBehavior(id, ScreenBehavior.Desktop);
     }
 
+    private void OnScreenFitRemoteChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_suppressEvents) return;
+        if (sender is not System.Windows.Controls.ComboBox { Tag: string screenId, SelectedValue: string logName } cb)
+            return;
+        if (!cb.IsDropDownOpen && e.RemovedItems.Count == 0)
+            return;
+        _controller.SetScreenFitRemote(screenId, logName);
+    }
+
     private void OnThemeModeChanged(object sender, RoutedEventArgs e)
     {
         if (_suppressEvents) return;
@@ -378,16 +392,18 @@ public partial class SettingsWindow : Window
 
     private void RefreshScreensPage(IReadOnlyList<ScreenConfig> screens)
     {
+        var fitOptions = _controller.FitRemotes.All;
         var rows = new List<ScreenRowItem>(screens.Count);
         foreach (var s in screens)
         {
             var state = _controller.GetScreenState(s.Id);
             string kindLabel = s.Device.Kind.DisplayName();
             string orientLabel = s.Orientation.DisplayName();
-            var fit = ScreenPlan.FitOf(s);
+            var fit = _controller.FitOf(s);
+            var res = _controller.ResolutionOf(s);
             var (pxW, pxH) = fit.PixelSize(fit.BaseWidth);
-            string resSuffix = s.Resolution is not null && !s.UsesDefaultResolution
-                ? $" · 分辨率 {s.ResolutionLabel}"
+            string resSuffix = res is not null && !_controller.UsesDefaultResolution(s)
+                ? $" · 分辨率 {_controller.ResolutionLabel(s)}"
                 : string.Empty;
             string summary = $"{s.Device.Model ?? (s.Device.Kind.IsTouch() ? "自定义比例" : "自定义")} · {pxW} × {pxH}{resSuffix}";
             string status = state.ScreenPhase switch
@@ -414,7 +430,10 @@ public partial class SettingsWindow : Window
                 MainActionLabel: isMain ? "取消常驻" : "设为常驻",
                 OtherOrientationLabel: otherLabel,
                 OtherOrientationVisibility: otherVisibility,
-                ResolutionVisibility: s.Resolution is not null ? Visibility.Visible : Visibility.Collapsed,
+                FitRemoteVisibility: ScreenPlan.AdaptsToRemote(s) ? Visibility.Visible : Visibility.Collapsed,
+                FitRemoteOptions: fitOptions,
+                SelectedFitRemote: _controller.FitRemoteOf(s).LogName,
+                ResolutionVisibility: res is not null ? Visibility.Visible : Visibility.Collapsed,
                 MainBadgeVisibility: isMain ? Visibility.Visible : Visibility.Collapsed,
                 ReadyBadgeVisibility: state.ScreenPhase == PhoneScreenPhase.Ready ? Visibility.Visible : Visibility.Collapsed,
                 PreviewVisibility: behavior == ScreenBehavior.Touch ? Visibility.Visible : Visibility.Collapsed,
@@ -681,7 +700,7 @@ public partial class SettingsWindow : Window
         switch (_controller.Config.OtherOrientation(screen))
         {
             case AppConfig.OtherOrientationResult.Add add:
-                _controller.AddScreen(add.Orientation, screen.Device);
+                _controller.AddScreen(add.Orientation, screen.Device, fitRemote: screen.FitRemote);
                 break;
             case AppConfig.OtherOrientationResult.Existing existing when !existing.Screen.Enabled:
                 _controller.SetScreenEnabled(existing.Screen.Id, true);

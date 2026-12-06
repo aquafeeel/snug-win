@@ -14,7 +14,7 @@ namespace SnugWin.App.Views;
 
 public partial class PhoneHomeWindow : Window
 {
-    public enum SubPage { None, Search, ScreenSettings, Modes, Zoom, PhoneModel, Resolution }
+    public enum SubPage { None, Search, ScreenSettings, Modes, Zoom, PhoneModel, FitRemote, Resolution }
     private enum ScreenConfirm { None, CancelMain, Dismiss }
 
     public sealed record ModeRowVm(string Aspect, string Text);
@@ -204,6 +204,11 @@ public partial class PhoneHomeWindow : Window
         public Visibility CheckVis => Selected ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public sealed record FitRemoteItemVm(string LogName, string DisplayName, bool Selected, Visibility DividerVis)
+    {
+        public Visibility CheckVis => Selected ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private readonly AppController _controller;
     private readonly bool _previewMode;
     private string? _screenId;
@@ -308,6 +313,7 @@ public partial class PhoneHomeWindow : Window
         ModesTopRow.Margin = new Thickness(20, 12, trailing, 0);
         ZoomTopRow.Margin = new Thickness(20, 12, trailing, 0);
         ModelTopRow.Margin = new Thickness(20, 12, trailing, 0);
+        FitRemoteTopRow.Margin = new Thickness(20, 12, trailing, 0);
         ResolutionTopRow.Margin = new Thickness(20, 12, trailing, 0);
     }
 
@@ -427,6 +433,10 @@ public partial class PhoneHomeWindow : Window
         {
             RefreshModelPage();
         }
+        else if (_subPage == SubPage.FitRemote)
+        {
+            RefreshFitRemotePage();
+        }
         else if (_subPage == SubPage.Resolution)
         {
             SyncResolutionPageIfDeviceChanged();
@@ -457,6 +467,7 @@ public partial class PhoneHomeWindow : Window
         ModesPageView.Visibility = _subPage == SubPage.Modes ? Visibility.Visible : Visibility.Collapsed;
         ZoomPageView.Visibility = _subPage == SubPage.Zoom ? Visibility.Visible : Visibility.Collapsed;
         ModelPageView.Visibility = _subPage == SubPage.PhoneModel ? Visibility.Visible : Visibility.Collapsed;
+        FitRemotePageView.Visibility = _subPage == SubPage.FitRemote ? Visibility.Visible : Visibility.Collapsed;
         ResolutionPageView.Visibility = _subPage == SubPage.Resolution ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -490,11 +501,11 @@ public partial class PhoneHomeWindow : Window
 
             case DeskWorkKind.Reshaping:
                 BusyIcon.Source = null;
-                var dev = _controller.GetScreenConfig(_screenId)?.Device ?? _controller.Config.Phone;
+                var reshapingCfg = _controller.GetScreenConfig(_screenId);
+                var dev = reshapingCfg?.Device ?? _controller.Config.Phone;
                 BusyTitle.Text = dev.Model ?? "自定义比例";
-                var sc = dev.Screen;
-                BusySubtitle.Text = $"{sc.Width} × {sc.Height}";
-                BusySubtitle.Visibility = Visibility.Visible;
+                BusySubtitle.Text = reshapingCfg is not null ? _controller.SizeText(reshapingCfg) : string.Empty;
+                BusySubtitle.Visibility = string.IsNullOrEmpty(BusySubtitle.Text) ? Visibility.Collapsed : Visibility.Visible;
                 BusyStatus.Text = "正在调整屏幕";
                 break;
 
@@ -971,11 +982,12 @@ public partial class PhoneHomeWindow : Window
         CurrentModelTitle.Text = current.Model ?? "自定义比例";
         CurrentModelSize.Text = $"{current.Screen.Width} × {current.Screen.Height}";
 
-        if (cfgScreen?.Resolution is { } res && string.IsNullOrEmpty(q))
+        var modelRes = cfgScreen is null ? null : _controller.ResolutionOf(cfgScreen);
+        if (cfgScreen is not null && modelRes is { } res && string.IsNullOrEmpty(q))
         {
             ResolutionEntrySection.Visibility = Visibility.Visible;
             int activeW = res.WidthFromStored(cfgScreen.BaseWidth);
-            ModelResolutionValue.Text = cfgScreen.ResolutionLabel;
+            ModelResolutionValue.Text = _controller.ResolutionLabel(cfgScreen);
             if (res.ClarityAt(activeW) is { } clarity)
             {
                 ModelResolutionClarity.Text = $"· {clarity.ShortText}";
@@ -1016,7 +1028,8 @@ public partial class PhoneHomeWindow : Window
     private void OnOpenResolutionPage(object sender, RoutedEventArgs e)
     {
         var cfgScreen = _controller.GetScreenConfig(_screenId);
-        if (cfgScreen?.Resolution is not { } res) return;
+        var res = cfgScreen is null ? null : _controller.ResolutionOf(cfgScreen);
+        if (cfgScreen is null || res is null) return;
         _draftResolution = res;
         _draftResolutionWidth = res.WidthFromStored(cfgScreen.BaseWidth);
         _subPage = SubPage.Resolution;
@@ -1028,7 +1041,8 @@ public partial class PhoneHomeWindow : Window
     private void SyncResolutionPageIfDeviceChanged()
     {
         var cfgScreen = _controller.GetScreenConfig(_screenId);
-        if (cfgScreen?.Resolution is not { } res)
+        var res = cfgScreen is null ? null : _controller.ResolutionOf(cfgScreen);
+        if (cfgScreen is null || res is null)
         {
             CloseSubPage();
             return;
@@ -1213,11 +1227,21 @@ public partial class PhoneHomeWindow : Window
         ScreenModeDesktopCheck.Visibility = behavior == ScreenBehavior.Desktop ? Visibility.Visible : Visibility.Collapsed;
 
         ScreenModelValue.Text = cfgScreen.Device.Model ?? "自定义";
-        if (cfgScreen.Resolution is { } res)
+        if (ScreenPlan.AdaptsToRemote(cfgScreen))
+        {
+            ScreenFitRemoteEntryRow.Visibility = Visibility.Visible;
+            ScreenFitRemoteValue.Text = _controller.FitRemoteName(cfgScreen);
+        }
+        else
+        {
+            ScreenFitRemoteEntryRow.Visibility = Visibility.Collapsed;
+        }
+
+        if (_controller.ResolutionOf(cfgScreen) is { } res)
         {
             ScreenResolutionEntryRow.Visibility = Visibility.Visible;
             int activeW = res.WidthFromStored(cfgScreen.BaseWidth);
-            ScreenResolutionValue.Text = cfgScreen.ResolutionLabel;
+            ScreenResolutionValue.Text = _controller.ResolutionLabel(cfgScreen);
             if (res.ClarityAt(activeW) is { } clarity)
             {
                 ScreenResolutionClarity.Text = $"· {clarity.ShortText}";
@@ -1298,6 +1322,52 @@ public partial class PhoneHomeWindow : Window
         RefreshModelPage();
         UpdatePageVisibility();
         _controller.SyncSubPageActivation(_screenId, focus: true);
+    }
+
+    private void OnOpenFitRemotePage(object sender, RoutedEventArgs e)
+    {
+        ClearConfirmations();
+        _subPage = SubPage.FitRemote;
+        RefreshFitRemotePage();
+        UpdatePageVisibility();
+        _controller.SyncSubPageActivation(_screenId, focus: true);
+    }
+
+    private void RefreshFitRemotePage()
+    {
+        var cfgScreen = _controller.GetScreenConfig(_screenId ?? _controller.PrimaryTouchScreenId);
+        if (cfgScreen is null || !ScreenPlan.AdaptsToRemote(cfgScreen))
+        {
+            CloseSubPage();
+            return;
+        }
+
+        var current = _controller.FitRemoteOf(cfgScreen);
+        var remotes = _controller.FitRemotes.All;
+        var rows = new List<FitRemoteItemVm>(remotes.Count);
+        for (int i = 0; i < remotes.Count; i++)
+        {
+            var r = remotes[i];
+            rows.Add(new FitRemoteItemVm(
+                r.LogName,
+                r.DisplayName,
+                Equals(r, current),
+                i == 0 ? Visibility.Collapsed : Visibility.Visible));
+        }
+        FitRemoteOptionsList.ItemsSource = rows;
+    }
+
+    private void OnSelectFitRemote(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string logName })
+            return;
+
+        string targetId = _screenId ?? _controller.PrimaryTouchScreenId;
+        var cfgScreen = _controller.GetScreenConfig(targetId);
+        CloseSubPage();
+        _controller.SyncSubPageActivation(_screenId, focus: false);
+        if (cfgScreen is not null && !string.Equals(_controller.FitRemoteOf(cfgScreen).LogName, logName, StringComparison.OrdinalIgnoreCase))
+            _controller.SetScreenFitRemote(targetId, logName);
     }
 
     private void OnCloseSubPage(object sender, RoutedEventArgs e)

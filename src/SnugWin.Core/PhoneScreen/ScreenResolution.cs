@@ -1,4 +1,5 @@
 using System;
+using SnugWin.Core.Remote;
 
 namespace SnugWin.Core.PhoneScreen;
 
@@ -57,15 +58,16 @@ public sealed record ScreenResolution
     }
 
     /// <summary>Returns null for computer screens (which mirror their native resolution).</summary>
-    public static ScreenResolution? Create(PhoneChoice device, ScreenOrientation orientation)
+    public static ScreenResolution? Create(PhoneChoice device, ScreenOrientation orientation, RemoteViewport viewport)
     {
         if (!device.Kind.IsTouch()) return null;
-        var standard = ScreenFit.FromDevice(device.Screen, device.Kind, orientation);
+        var standard = ScreenFit.FromDevice(device.Screen, device.Kind, orientation, viewport);
         int min = standard.BaseWidth;
         int max = standard.Widths.Count > 0 ? standard.Widths[^1] : standard.BaseWidth;
-        int across = orientation == ScreenOrientation.Portrait
-            ? device.Screen.Width
-            : (int)Math.Round(device.Screen.Width / standard.Ratio, MidpointRounding.AwayFromZero);
+        var held = ScreenFit.Held(device.Screen, device.Kind, orientation);
+        var area = ScreenFit.Area(device.Screen, device.Kind, orientation, viewport);
+        double pixelsPerPoint = device.Screen.Width / Math.Min(held.Width, held.Height);
+        int across = (int)Math.Round(Math.Min(area.Width, area.Height / standard.Ratio) * pixelsPerPoint, MidpointRounding.AwayFromZero);
         int half = across / 2;
         int? pixels = half >= min ? across : null;
         int? sharpest = min < half && half <= max ? half : null;
