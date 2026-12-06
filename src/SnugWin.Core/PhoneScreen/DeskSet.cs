@@ -101,7 +101,7 @@ public sealed class DeskSet
         {
             if (_desks.TryGetValue(wish.Id, out var existing))
             {
-                existing.UpdateWishMetadata(wish.Name, wish.Fit, wish.ZoomGroup, wish.Prepared, wish.StaysOnDismiss);
+                existing.UpdateWishMetadata(wish.Name, wish.Fit, wish.ZoomGroup, wish.Prepared);
                 if (existing.Behavior != wish.Behavior)
                 {
                     // Abort slow window-wait polling immediately and show "正在切换" synchronously
@@ -131,7 +131,6 @@ public sealed class DeskSet
                     behavior: wish.Behavior,
                     sharedLane: _lane,
                     prepared: wish.Prepared,
-                    staysOnDismiss: wish.StaysOnDismiss,
                     sharedEnv: _env,
                     zoomGroup: wish.ZoomGroup);
                 desk.StateChanged += _ => StateChanged?.Invoke();

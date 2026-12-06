@@ -66,11 +66,10 @@ public partial class App : System.Windows.Application
                 if (_restartRemoteMenuItem is not null)
                 {
                     bool canRestart = !_controller.IsInReconnectGrace
-                                      && _controller.CanRestartUnseenRemote
-                                      && _controller.ScreensUnseenBy is not null;
+                                      && _controller.CanRestartUnseenRemote;
                     _restartRemoteMenuItem.Visible = canRestart;
                     if (canRestart)
-                        _restartRemoteMenuItem.Text = $"一键重启 {_controller.ScreensUnseenBy!.DisplayName}（识别新屏）";
+                        _restartRemoteMenuItem.Text = "一键重启 CrossDesk（旧版识别新屏）";
                 }
                 if (_endSessionNowMenuItem is not null) _endSessionNowMenuItem.Visible = _controller.IsInReconnectGrace;
                 if (_clearMainScreenMenuItem is not null) _clearMainScreenMenuItem.Visible = !string.IsNullOrWhiteSpace(_controller.MainScreenId);

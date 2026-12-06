@@ -53,7 +53,7 @@ public sealed class RemoteAdapterSessionTests
     [Fact]
     public void RemoteIdentity_EqualityAndHashCodeByLogNameOrdinalIgnoreCase()
     {
-        var a = CreateTestIdentity("CrossDesk", "CrossDesk Desktop", new[] { "CrossDesk.exe" }, discovery: ScreenDiscovery.AtLaunch);
+        var a = CreateTestIdentity("CrossDesk", "CrossDesk Desktop", new[] { "CrossDesk.exe" }, discovery: ScreenDiscovery.PerConnection);
         var b = CreateTestIdentity("crossdesk", "Different Display", new[] { "other.exe" }, opensOnMainScreen: true);
         var c = CreateTestIdentity("UU", "UU远程");
 
@@ -68,7 +68,7 @@ public sealed class RemoteAdapterSessionTests
     public void RemoteReading_UnseenAndIsBlind_RespectsOwnerAndSnugDisplays()
     {
         var uu = UURemote.Identity;
-        var crossDesk = CreateTestIdentity("CrossDesk", discovery: ScreenDiscovery.AtLaunch);
+        var crossDesk = CreateTestIdentity("CrossDesk", discovery: ScreenDiscovery.PerConnection);
         var snugDisplays = new HashSet<uint> { 10u, 20u };
 
         var uuReading = Reading(uu, present: true, BaseTime, unreachableDisplays: null);
@@ -77,9 +77,9 @@ public sealed class RemoteAdapterSessionTests
         Assert.Empty(uuReading.Unseen(snugDisplays));
         Assert.Equal(new uint[] { 20u }, cdReading.Unseen(snugDisplays).ToArray());
 
-        // When owner is null, any blind reading triggers IsBlind
-        Assert.True(RemoteReading.IsBlind(new[] { uuReading, cdReading }, owner: null, snugDisplays, out var blindWhenIdle));
-        Assert.Equal(crossDesk, blindWhenIdle);
+        // When owner is null (idle), IsBlind returns false and ignores other remotes
+        Assert.False(RemoteReading.IsBlind(new[] { uuReading, cdReading }, owner: null, snugDisplays, out var blindWhenIdle));
+        Assert.Null(blindWhenIdle);
 
         // When owner is UU, blind non-owner CrossDesk is ignored
         Assert.False(RemoteReading.IsBlind(new[] { uuReading, cdReading }, owner: uu, snugDisplays, out var blindForUu));
@@ -294,15 +294,13 @@ public sealed class RemoteAdapterSessionTests
         Assert.Equal("UU", UURemote.Identity.LogName);
         Assert.Equal("UU远程", UURemote.Identity.DisplayName);
         Assert.Equal(ScreenDiscovery.Anytime, UURemote.Identity.ScreenDiscovery);
-        Assert.False(UURemote.Identity.SeesScreensOnlyAtLaunch);
         Assert.False(UURemote.Identity.NeedsScreensReady);
         Assert.True(UURemote.Identity.OpensOnMainScreen);
         Assert.Contains("GameViewer.exe", UURemote.Identity.ProcessNames);
         Assert.Contains("GameViewerServer.exe", UURemote.Identity.ProcessNames);
         Assert.Contains("GameViewerHealthd.exe", UURemote.Identity.ProcessNames);
 
-        Assert.Equal(ScreenDiscovery.AtLaunch, CrossDeskRemote.Identity.ScreenDiscovery);
-        Assert.True(CrossDeskRemote.Identity.SeesScreensOnlyAtLaunch);
+        Assert.Equal(ScreenDiscovery.PerConnection, CrossDeskRemote.Identity.ScreenDiscovery);
         Assert.True(CrossDeskRemote.Identity.NeedsScreensReady);
         Assert.False(CrossDeskRemote.Identity.OpensOnMainScreen);
         Assert.IsType<CrossDeskTouch>(CrossDeskRemote.Identity.CreateNormalizer());
@@ -310,7 +308,6 @@ public sealed class RemoteAdapterSessionTests
         Assert.Equal("AskLink", AskLinkRemote.Identity.LogName);
         Assert.Equal("连连控", AskLinkRemote.Identity.DisplayName);
         Assert.Equal(ScreenDiscovery.PerConnection, AskLinkRemote.Identity.ScreenDiscovery);
-        Assert.False(AskLinkRemote.Identity.SeesScreensOnlyAtLaunch);
         Assert.True(AskLinkRemote.Identity.NeedsScreensReady);
         Assert.True(AskLinkRemote.Identity.OpensOnMainScreen);
         Assert.IsType<DirectTouch>(AskLinkRemote.Identity.CreateNormalizer());
@@ -319,7 +316,6 @@ public sealed class RemoteAdapterSessionTests
         Assert.Equal("RustDesk", RustDeskRemote.Identity.LogName);
         Assert.Equal("RustDesk", RustDeskRemote.Identity.DisplayName);
         Assert.Equal(ScreenDiscovery.Anytime, RustDeskRemote.Identity.ScreenDiscovery);
-        Assert.False(RustDeskRemote.Identity.SeesScreensOnlyAtLaunch);
         Assert.False(RustDeskRemote.Identity.NeedsScreensReady);
         Assert.True(RustDeskRemote.Identity.OpensOnMainScreen);
         Assert.IsType<RustDeskTouch>(RustDeskRemote.Identity.CreateNormalizer());

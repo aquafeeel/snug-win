@@ -91,7 +91,6 @@ public sealed class PhoneDesk
         LeftBehindBook? sharedLeftBehind = null,
         JsonFileStore<LeftBehindBook>? sharedLeftBehindFile = null,
         bool prepared = false,
-        bool staysOnDismiss = false,
         DeskEnvironment? sharedEnv = null,
         ZoomGroup? zoomGroup = null)
     {
@@ -117,7 +116,7 @@ public sealed class PhoneDesk
             ? new DeskModeState.Touch()
             : new DeskModeState.Desktop();
 
-        _core = new DeskCore(effectiveId, effectiveName, effectiveFit, _env, initialModeState, staysOnDismiss);
+        _core = new DeskCore(effectiveId, effectiveName, effectiveFit, _env, initialModeState);
         _core.StateChanged += s => StateChanged?.Invoke(s);
         _lane = sharedLane ?? new SerialLane();
         _prepared = prepared;
@@ -176,24 +175,6 @@ public sealed class PhoneDesk
     public void DismissScreen()
     {
         if (!_core.Wanted || _core.State.Dismissed) return;
-        if (_core.State.StaysOnDismiss)
-        {
-            var ticket = _core.Begin(new DeskWork(DeskWorkKind.Dismissing));
-            Log.Info($"在终端上退出了屏（{_core.ScreenName}）：这次远程的远控只在启动时认屏，撤了再建它就选不到，只还原窗口、屏留着");
-            _ = _lane.Run(async () =>
-            {
-                _core.Start(ticket);
-                try
-                {
-                    await KeepOnDismissAsync();
-                }
-                finally
-                {
-                    _core.End();
-                }
-            });
-            return;
-        }
 
         _core.State = _core.State with { Dismissed = true, Notice = null };
         var dismissTicket = _core.Begin(new DeskWork(DeskWorkKind.Dismissing));
@@ -289,10 +270,9 @@ public sealed class PhoneDesk
         ScreenFit fit,
         ScreenBehavior behavior,
         bool prepared = false,
-        bool staysOnDismiss = false,
         ZoomGroup? zoomGroup = null)
     {
-        UpdateWishMetadata(name, fit, zoomGroup ?? fit.Kind.ZoomGroup(), prepared, staysOnDismiss);
+        UpdateWishMetadata(name, fit, zoomGroup ?? fit.Kind.ZoomGroup(), prepared);
         if (behavior != _mode.Behavior)
         {
             // Direct callers outside DeskSet still get safe mode transition queued cleanly
@@ -306,13 +286,11 @@ public sealed class PhoneDesk
         string name,
         ScreenFit fit,
         ZoomGroup zoomGroup,
-        bool prepared,
-        bool staysOnDismiss)
+        bool prepared)
     {
         if (!string.IsNullOrWhiteSpace(name))
             _core.ScreenName = name;
         _prepared = prepared;
-        _core.SetStaysOnDismiss(staysOnDismiss);
         if (_touch is { } touch)
             touch.ZoomGroup = zoomGroup;
         SetFit(fit);
@@ -980,15 +958,6 @@ public sealed class PhoneDesk
             Quitting = new HashSet<int>(),
             Closing = new HashSet<WindowKey>()
         };
-    }
-
-    private async Task KeepOnDismissAsync()
-    {
-        await _mode.ReturnAllAsync();
-        await _core.EvacuateStrayWindowsAsync(_mode.Held);
-        await _mode.MatchWidthAsync();
-        _touch?.ShowListOnly();
-        _core.SetNotice(new DeskNotice.KeptOnDismiss());
     }
 
     internal async Task EndSessionKeepScreenAsync()

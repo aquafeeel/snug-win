@@ -13,7 +13,7 @@ public abstract record CrossDeskLogEvent
     /// <summary>First line written by a CrossDesk process instance ("Logger initialized").</summary>
     public sealed record Started : CrossDeskLogEvent;
 
-    /// <summary>Display enumerated by Windows DXGI/WGC capturer at startup.</summary>
+    /// <summary>Display enumerated by Windows DXGI/WGC capturer at startup or idle re-listing.</summary>
     public sealed record DisplaySlot(int Slot, string Name, bool Available, RectD Bounds, bool Selected) : CrossDeskLogEvent;
 
     /// <summary>Screen sharing power inhibitor acquired (inbound controller + active capture).</summary>
@@ -136,6 +136,18 @@ public sealed record CrossDeskLogLine(string Stamp, CrossDeskLogEvent Event)
         if (close != 24)
             return null;
         return TryParseStamp(line.Slice(1, 23), timeZone ?? TimeZoneInfo.Local, out var dto) ? dto : null;
+    }
+
+    public bool StartsListing => Event is CrossDeskLogEvent.Started or CrossDeskLogEvent.DisplaySlot { Slot: 0 };
+
+    public static IReadOnlyList<CrossDeskLogLine> LastListing(IReadOnlyList<CrossDeskLogLine> lines)
+    {
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            if (lines[i].StartsListing)
+                return lines.Skip(i).ToArray();
+        }
+        return lines;
     }
 
     public static IReadOnlyList<CrossDeskLogLine> LastInstance(IReadOnlyList<CrossDeskLogLine> lines)

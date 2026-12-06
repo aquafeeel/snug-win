@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using SnugWin.Core.Remote;
 
 namespace SnugWin.Core.Remotes.CrossDesk;
@@ -13,7 +14,10 @@ namespace SnugWin.Core.Remotes.CrossDesk;
 /// </summary>
 public static class CrossDeskRemote
 {
-    public const string VerifiedVersion = "v1.7.7-20261124";
+    public const string BundleId = "cn.crossdesk.app";
+    public const string VerifiedVersion = "v1.7.8-1-20261201";
+    public static readonly int[] MinimumVersion = [1, 7, 8];
+    public const string InjectorProcess = "CrossDesk";
     public const string SharingAssertion = "CrossDesk is sharing the desktop";
 
     public static readonly IReadOnlyList<string> ProcessNames =
@@ -29,9 +33,64 @@ public static class CrossDeskRemote
         LogName: "CrossDesk",
         DisplayName: "CrossDesk",
         ProcessNames: ProcessNames,
-        ScreenDiscovery: ScreenDiscovery.AtLaunch,
+        ScreenDiscovery: ScreenDiscovery.PerConnection,
         OpensOnMainScreen: false,
         NormalizerFactory: static () => new CrossDeskTouch());
+
+    /// <summary>
+    /// Returns whether the supplied CrossDesk version string supports idle display re-listing
+    /// (<c>&gt;= 1.7.8</c>); <c>null</c> if the version cannot be parsed.
+    /// </summary>
+    public static bool? RelistsWhenIdle(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return null;
+
+        int i = 0;
+        while (i < version.Length && !char.IsAsciiDigit(version[i]))
+            i++;
+
+        int start = i;
+        while (i < version.Length && (char.IsAsciiDigit(version[i]) || version[i] == '.'))
+            i++;
+
+        if (i <= start)
+            return null;
+
+        var rawParts = version[start..i].Split('.', StringSplitOptions.RemoveEmptyEntries);
+        var numbers = new List<int>(rawParts.Length);
+        foreach (string part in rawParts)
+        {
+            if (int.TryParse(part, out int num))
+                numbers.Add(num);
+        }
+
+        if (numbers.Count < MinimumVersion.Length)
+            return null;
+
+        int max = Math.Max(numbers.Count, MinimumVersion.Length);
+        for (int k = 0; k < max; k++)
+        {
+            int a = k < numbers.Count ? numbers[k] : 0;
+            int b = k < MinimumVersion.Length ? MinimumVersion[k] : 0;
+            if (a != b)
+                return a > b;
+        }
+        return true;
+    }
+
+    public static bool MatchesInjectorExecutable(string? executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        string normalized = executablePath.Replace('\\', '/');
+        string fileName = Path.GetFileName(normalized);
+        if (fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            fileName = fileName[..^4];
+
+        return string.Equals(fileName, InjectorProcess, StringComparison.OrdinalIgnoreCase);
+    }
 
     public static RemoteObservation Observation(
         bool running,
@@ -50,12 +109,14 @@ public static class CrossDeskRemote
                     : "共享抑制=无";
         string evidence = string.IsNullOrEmpty(slotSummary) ? state : $"{state} 槽位=[{slotSummary}]";
 
+        // Report unreachable displays only while actively sharing: once idle, CrossDesk 1.7.8+
+        // automatically re-lists online displays, and reporting when idle triggers spurious reconnect prompts.
         return new RemoteObservation(
             Present: present,
             Controllers: Array.Empty<string>(),
             StreamedDisplay: null,
             Evidence: evidence,
-            UnreachableDisplays: unreachable);
+            UnreachableDisplays: present ? unreachable : null);
     }
 }
 

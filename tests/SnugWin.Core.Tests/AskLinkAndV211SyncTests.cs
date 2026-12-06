@@ -254,28 +254,26 @@ public sealed class AskLinkAndV211SyncTests
 
         var why = ReadyNotice.Why(all);
         Assert.Equal("谁需要提前准备", why.Title);
-        Assert.Equal(3, why.Reasons.Count);
-        Assert.Equal("CrossDesk", why.Reasons[0].Title);
-        Assert.Equal(HelpReasonIcon.Power, why.Reasons[0].Icon);
-        Assert.Equal("连连控", why.Reasons[1].Title);
-        Assert.Equal(HelpReasonIcon.Link, why.Reasons[1].Icon);
-        Assert.Equal("UU远程", why.Reasons[2].Title);
-        Assert.Equal(HelpReasonIcon.Check, why.Reasons[2].Icon);
+        Assert.Equal(2, why.Reasons.Count);
+        Assert.Equal("CrossDesk、连连控", why.Reasons[0].Title);
+        Assert.Equal(HelpReasonIcon.Link, why.Reasons[0].Icon);
+        Assert.Equal("UU远程", why.Reasons[1].Title);
+        Assert.Equal(HelpReasonIcon.Check, why.Reasons[1].Icon);
         Assert.Equal("开启后屏幕常驻，无人远程时也在线", why.Footnote);
 
         Assert.Equal("可以开几块屏", ReadyNotice.ManyScreens.Title);
         Assert.Equal(2, ReadyNotice.ManyScreens.Reasons.Count);
 
         Assert.Equal(
-            "已开启的屏幕常驻，无人远程时也在线。重启 CrossDesk 后生效；连连控 下次连接生效。",
-            ReadyNotice.Confirm(["CrossDesk"], ["连连控"]));
+            "已开启的屏幕常驻，无人远程时也在线。CrossDesk、连连控 下次连接生效。",
+            ReadyNotice.Confirm(["CrossDesk", "连连控"]));
         Assert.Equal(
-            "已开启的屏幕常驻，无人远程时也在线。连连控 下次连接生效。",
-            ReadyNotice.Confirm([], ["连连控"]));
+            "已开启的屏幕常驻，无人远程时也在线。",
+            ReadyNotice.Confirm([]));
 
         RemoteIdentity[] allWithRustDesk = [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity];
         Assert.Equal("CrossDesk、连连控 需开启；UU远程、RustDesk 无需", ReadyNotice.Detail(allWithRustDesk));
-        Assert.Equal("UU远程、RustDesk", ReadyNotice.Why(allWithRustDesk).Reasons[2].Title);
+        Assert.Equal("UU远程、RustDesk", ReadyNotice.Why(allWithRustDesk).Reasons[1].Title);
     }
 
     private static MonitorSnapshot MakeMonitor(uint id, bool isPrimary) =>

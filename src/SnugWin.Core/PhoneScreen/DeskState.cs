@@ -43,7 +43,6 @@ public abstract record DeskNotice
     public sealed record ReshapeFailed : DeskNotice;
     public sealed record ZoomLeftBehind(string App, int Steps) : DeskNotice;
     public sealed record CircuitBreakerTripped : DeskNotice;
-    public sealed record KeptOnDismiss : DeskNotice;
 }
 
 public abstract record DeskGone
@@ -88,7 +87,6 @@ public sealed record PhoneDeskState
     public IReadOnlySet<int> Quitting { get; init; } = new HashSet<int>();
     public IReadOnlySet<WindowKey> Closing { get; init; } = new HashSet<WindowKey>();
     public bool Dismissed { get; init; }
-    public bool StaysOnDismiss { get; init; }
     public DeskModeState Mode { get; init; } = new DeskModeState.Touch();
 
     public ScreenBehavior Behavior => Mode.Behavior;

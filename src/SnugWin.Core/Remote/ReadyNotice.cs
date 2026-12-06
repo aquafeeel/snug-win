@@ -8,7 +8,6 @@ namespace SnugWin.Core.Remote;
 
 public enum HelpReasonIcon
 {
-    Power,
     Link,
     Check,
     Rotate,
@@ -63,17 +62,13 @@ public static class ReadyNotice
 
     public static HelpPopoverContent Why(IReadOnlyList<RemoteIdentity> remotes)
     {
-        var reasons = new List<HelpReasonItem>(3);
-        foreach (var discovery in new[] { ScreenDiscovery.AtLaunch, ScreenDiscovery.PerConnection, ScreenDiscovery.Anytime })
+        var reasons = new List<HelpReasonItem>(2);
+        foreach (var discovery in new[] { ScreenDiscovery.PerConnection, ScreenDiscovery.Anytime })
         {
             string title = JoinNames(remotes, d => d == discovery);
             if (string.IsNullOrEmpty(title)) continue;
             reasons.Add(discovery switch
             {
-                ScreenDiscovery.AtLaunch => new HelpReasonItem(
-                    HelpReasonIcon.Power,
-                    title,
-                    "启动时才识别新屏幕，重启后生效"),
                 ScreenDiscovery.PerConnection => new HelpReasonItem(
                     HelpReasonIcon.Link,
                     title,
@@ -91,16 +86,10 @@ public static class ReadyNotice
             Footnote: "开启后屏幕常驻，无人远程时也在线");
     }
 
-    public static string Confirm(IReadOnlyList<string> launchOnly, IReadOnlyList<string> perConnection)
+    public static string Confirm(IReadOnlyList<string> perConnection)
     {
-        var next = new List<string>(2);
-        if (launchOnly.Count > 0)
-            next.Add($"重启 {string.Join("、", launchOnly)} 后生效");
-        if (perConnection.Count > 0)
-            next.Add($"{string.Join("、", perConnection)} 下次连接生效");
-
         return "已开启的屏幕常驻，无人远程时也在线。"
-            + (next.Count == 0 ? string.Empty : string.Join("；", next) + "。");
+            + (perConnection.Count == 0 ? string.Empty : $"{string.Join("、", perConnection)} 下次连接生效。");
     }
 
     private static string JoinNames(IReadOnlyList<RemoteIdentity> remotes, Func<ScreenDiscovery, bool> match) =>

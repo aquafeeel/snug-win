@@ -204,7 +204,7 @@ public sealed class KeepScreensReadyTests : IDisposable
     }
 
     [Fact]
-    public void ScreenPlan_WishesAndWithheld_HandleKeepScreensReadyAndLaunchOnlyRemotes()
+    public void ScreenPlan_Wishes_HandleKeepScreensReadyMainScreenAndPreview()
     {
         var tablet = new PhoneChoice("Apple iPad", new PhoneScreenSpecData(1640, 2360, 820), DeviceKind.Tablet);
         var cfg = new AppConfig()
@@ -212,32 +212,22 @@ public sealed class KeepScreensReadyTests : IDisposable
         var allIds = cfg.EffectiveScreens().Where(s => s.Enabled).Select(s => s.Id).ToList();
         Assert.Equal(2, allIds.Count);
 
-        // Standby without KeepScreensReady or MainScreen -> no wishes, nothing withheld
+        // Standby without KeepScreensReady or MainScreen -> no wishes
         Assert.Empty(ScreenPlan.Wishes(cfg, remote: false));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.Anytime));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: false, discovery: ScreenDiscovery.AtLaunch));
 
-        // Launch-only remote without KeepScreensReady -> all non-main screens withheld
-        Assert.Empty(ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
-        Assert.Equal(allIds, ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
+        // Remote session creates all enabled screens
+        Assert.Equal(allIds, ScreenPlan.Wishes(cfg, remote: true).Select(w => w.Id));
 
-        // With MainScreen set, only non-main screens are withheld; main stays resident + StaysOnDismiss
+        // MainScreen stays online even when standby
         cfg = cfg.WithMainScreen(allIds[0]);
-        var mainOnly = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch);
+        var mainOnly = ScreenPlan.Wishes(cfg, remote: false);
         var mainWish = Assert.Single(mainOnly);
         Assert.Equal(allIds[0], mainWish.Id);
         Assert.True(mainWish.IsMain);
         Assert.False(mainWish.Prepared);
         Assert.True(mainWish.IsResident);
-        Assert.True(mainWish.StaysOnDismiss);
-        Assert.Equal([allIds[1]], ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
 
-        // If only MainScreen is enabled, Withheld is empty
-        cfg = cfg.WithScreenUpdated(allIds[1], s => s with { Enabled = false });
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
-        cfg = cfg.WithScreenUpdated(allIds[1], s => s with { Enabled = true });
-
-        // With KeepScreensReady=true, idle and launch-only remote both get all enabled screens
+        // WithKeepScreensReady keeps all enabled screens prepared in standby and remote
         cfg = cfg.WithMainScreen(null).WithKeepScreensReady(true);
         var idlePrepared = ScreenPlan.Wishes(cfg, remote: false);
         Assert.Equal(allIds, idlePrepared.Select(w => w.Id));
@@ -246,61 +236,16 @@ public sealed class KeepScreensReadyTests : IDisposable
             Assert.False(w.IsMain);
             Assert.True(w.Prepared);
             Assert.True(w.IsResident);
-            Assert.False(w.StaysOnDismiss);
         });
 
-        var launchOnlyPrepared = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch);
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch));
-        Assert.All(launchOnlyPrepared, w =>
-        {
-            Assert.True(w.Prepared);
-            Assert.True(w.IsResident);
-            Assert.True(w.StaysOnDismiss);
-        });
-
-        // Preview never marks wishes as Prepared and ignores discovery mode
-        var previewWishes = ScreenPlan.Wishes(cfg, remote: false, preview: true, discovery: ScreenDiscovery.AtLaunch);
+        // Preview never marks wishes as Prepared
+        var previewWishes = ScreenPlan.Wishes(cfg, remote: false, preview: true);
         Assert.Equal(2, previewWishes.Count);
         Assert.All(previewWishes, w => Assert.False(w.Prepared));
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.AtLaunch, preview: true));
     }
 
     [Fact]
-    public void ScreenPlan_PerConnectionRemote_CreatesAllScreensWithoutWithholdingOrStaysOnDismiss()
-    {
-        var tablet = new PhoneChoice("Apple iPad", new PhoneScreenSpecData(1640, 2360, 820), DeviceKind.Tablet);
-        var cfg = new AppConfig()
-            .WithScreenAdded(ScreenOrientation.Landscape, tablet, "平板屏");
-
-        var wishes = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.PerConnection);
-        Assert.Equal(2, wishes.Count);
-        Assert.Empty(ScreenPlan.Withheld(cfg, remote: true, discovery: ScreenDiscovery.PerConnection));
-
-        cfg = cfg.WithKeepScreensReady(true).WithMainScreen(wishes[0].Id);
-        var residentWishes = ScreenPlan.Wishes(cfg, remote: true, discovery: ScreenDiscovery.PerConnection);
-        Assert.Equal(2, residentWishes.Count);
-        Assert.All(residentWishes, w => Assert.False(w.StaysOnDismiss));
-    }
-
-    [Fact]
-    public void ScreenPlan_ForController_ExemptsPreparedAndMainResidentScreens()
-    {
-        var cfg = ConfigWithTwoEnabledScreens().WithKeepScreensReady(true);
-        var preparedWishes = ScreenPlan.Wishes(cfg, remote: true);
-        Assert.Equal(3, preparedWishes.Count); // 2 touch + 1 computer
-
-        // All prepared screens are resident -> none are dropped regardless of wantsTouch
-        Assert.Equal(3, ScreenPlan.ForController(preparedWishes, wantsTouch: false, remote: true).Count);
-        Assert.Equal(3, ScreenPlan.ForController(preparedWishes, wantsTouch: true, remote: true).Count);
-
-        // Non-prepared wishes still filter non-resident screens by controller capability
-        var nonPrepared = ScreenPlan.Wishes(cfg.WithKeepScreensReady(false), remote: true);
-        Assert.Equal(2, ScreenPlan.ForController(nonPrepared, wantsTouch: true, remote: true).Count);
-        Assert.Single(ScreenPlan.ForController(nonPrepared, wantsTouch: false, remote: true));
-    }
-
-    [Fact]
-    public async Task PhoneDesk_DismissScreen_WithStaysOnDismiss_KeepsDisplayOnlineAndReturnsWindows()
+    public async Task PhoneDesk_DismissScreen_AlwaysRetiresDisplayAndReturnsWindows()
     {
         var displays = new FakeDisplays();
         var windows = new FakeWindows();
@@ -313,53 +258,30 @@ public sealed class KeepScreensReadyTests : IDisposable
             _paths,
             timeline,
             defaultZoom: 2,
-            prepared: true,
-            staysOnDismiss: true);
+            prepared: true);
 
         var placedKey = new WindowKey(101, 0x1001);
         var placedOrig = new RectD(80, 90, 1200, 720);
         windows.Frames[placedKey] = placedOrig;
-        windows.MinLogicalWidth = 700; // step up from 540 to 700
 
         desk.SetRemote(true);
         desk.SetWanted(true);
         await desk.IdleAsync();
 
         Assert.Equal(PhoneScreenPhase.Ready, desk.State.ScreenPhase);
-        Assert.NotNull(desk.State.DisplayId);
         uint displayId = desk.State.DisplayId!.Value;
-        Assert.True(desk.State.StaysOnDismiss);
 
-        // Place a window (triggers zoom + width step-up)
         desk.Pull(new WindowInfo(placedKey, "Code", "Code.exe", "Program.cs"));
         await desk.IdleAsync();
-        Assert.Equal(700, displays.WidthOf(displayId));
-        Assert.False(desk.State.ListVisible);
-        Assert.NotNull(desk.State.Placed);
 
-        // Add a stray user window onto the virtual display bounds
-        var strayKey = new WindowKey(202, 0x2002);
-        var screenBounds = displays.BoundsOf(displayId)!.Value;
-        windows.Frames[strayKey] = new RectD(screenBounds.X + 40, screenBounds.Y + 40, 400, 300);
-
-        // Dismiss -> stays online, restores placed window, evacuates stray window, resets width, sets KeptOnDismiss
         desk.DismissScreen();
         await desk.IdleAsync();
 
-        Assert.False(desk.State.Dismissed);
-        Assert.Equal(PhoneScreenPhase.Ready, desk.State.ScreenPhase);
-        Assert.Equal(displayId, desk.State.DisplayId);
-        Assert.Equal(0, displays.RetireCount);
-        Assert.True(displays.IsOnline(displayId));
-        Assert.True(desk.State.ListVisible);
+        Assert.True(desk.State.Dismissed);
+        Assert.Equal(PhoneScreenPhase.Off, desk.State.ScreenPhase);
+        Assert.Equal(1, displays.RetireCount);
         Assert.Null(desk.State.Placed);
-        Assert.IsType<DeskNotice.KeptOnDismiss>(desk.State.Notice);
-        Assert.Equal(540, displays.WidthOf(displayId));
-        Assert.Equal(0, windows.ZoomDeltaTotal);
         Assert.Equal(placedOrig, windows.Frames[placedKey]);
-
-        var mainArea = displays.MainArea()!.Value;
-        Assert.True(mainArea.Contains(windows.Frames[strayKey].Center));
     }
 
     [Fact]

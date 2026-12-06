@@ -12,9 +12,7 @@ public enum ScreenDiscovery
     /// <summary>Re-enumerates displays dynamically when added or removed.</summary>
     Anytime = 0,
     /// <summary>Enumerates displays once when a connection begins; newly added screens need a reconnect.</summary>
-    PerConnection = 1,
-    /// <summary>Enumerates displays only at app/service startup; newly added screens need a restart.</summary>
-    AtLaunch = 2
+    PerConnection = 1
 }
 
 public sealed record RemoteIdentity(
@@ -25,7 +23,6 @@ public sealed record RemoteIdentity(
     bool OpensOnMainScreen = false,
     Func<ITouchNormalizer>? NormalizerFactory = null)
 {
-    public bool SeesScreensOnlyAtLaunch => ScreenDiscovery == ScreenDiscovery.AtLaunch;
     public bool NeedsScreensReady => ScreenDiscovery != ScreenDiscovery.Anytime;
 
     public bool Equals(RemoteIdentity? other) =>
@@ -72,14 +69,20 @@ public sealed record RemoteReading(
         IReadOnlySet<uint> snugDisplays,
         out RemoteIdentity? blindRemote)
     {
+        if (owner is null)
+        {
+            blindRemote = null;
+            return false;
+        }
+
         foreach (var reading in readings)
         {
-            if (owner is not null && !reading.Identity.Equals(owner))
+            if (!reading.Identity.Equals(owner))
                 continue;
 
             if (reading.Unseen(snugDisplays).Count > 0)
             {
-                blindRemote = reading.Identity;
+                blindRemote = owner;
                 return true;
             }
         }

@@ -542,12 +542,10 @@ public partial class PhoneHomeWindow : Window
                 "屏幕比例已调整",
                 _controller.ActiveOwnerDiscovery switch
                 {
-                    SnugWin.Core.Remote.ScreenDiscovery.AtLaunch => "在设置页或托盘点击「一键重启远控」重新识别后，点按位置才准确",
                     SnugWin.Core.Remote.ScreenDiscovery.PerConnection => "断开后 15 秒内重新连接远控，或在远控中切屏再切回，点按位置才准确",
                     _ => "在远控中切到其他屏幕再切回，点按位置才准确"
                 }),
             DeskNotice.ReshapeFailed => ("屏幕未能调整", "下次连接时生效"),
-            DeskNotice.KeptOnDismiss => ("窗口已还原", "屏幕保留，可在远控中切换屏幕"),
             DeskNotice.CircuitBreakerTripped => ("已触发建屏熔断保护", "防止屏幕闪烁，请确认驱动正常后在界面重新开启"),
             DeskNotice.ZoomLeftBehind z => ($"{z.App} 窗口已关闭", $"再打开时字号若偏大，按 {z.Steps} 次 Ctrl+- 复原"),
             _ => (string.Empty, string.Empty)
@@ -1246,8 +1244,7 @@ public partial class PhoneHomeWindow : Window
         DismissScreenActionBtn.Visibility = _confirmScreenAction == ScreenConfirm.Dismiss ? Visibility.Collapsed : Visibility.Visible;
         DismissScreenConfirmRow.Visibility = _confirmScreenAction == ScreenConfirm.Dismiss ? Visibility.Visible : Visibility.Collapsed;
 
-        var st = _controller.GetScreenState(targetId);
-        ScreenDismissNoteText.Text = st.StaysOnDismiss ? "窗口将还原，屏幕保留" : "窗口将还原，下次远程连接时恢复此屏幕";
+        ScreenDismissNoteText.Text = "窗口将还原，下次远程连接时恢复此屏幕";
     }
 
     private void OnChooseTouchMode(object sender, RoutedEventArgs e) => SwitchScreenModeFromSettings(ScreenBehavior.Touch);

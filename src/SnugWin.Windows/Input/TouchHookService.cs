@@ -169,7 +169,7 @@ public sealed class TouchHookService : IDisposable
         return activeSource;
     }
 
-    public void RemoteEnded()
+    public void ConnectionEnded()
     {
         bool coasting;
         double? deadline;

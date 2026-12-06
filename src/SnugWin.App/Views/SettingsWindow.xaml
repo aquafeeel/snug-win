@@ -817,8 +817,8 @@
                             <CheckBox x:Name="AutoRestartRemoteCheck" Style="{StaticResource ToggleSwitchCheckBox}"
                                       Checked="OnAutoRestartRemoteChanged" Unchecked="OnAutoRestartRemoteChanged">
                                 <StackPanel>
-                                    <TextBlock Text="空闲时自动静默重启 CrossDesk" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                                    <TextBlock Text="建屏或改比例后若无人远程，后台无感重启以识别新屏（不打断当前远程）" FontSize="11"
+                                    <TextBlock Text="空闲时自动静默重启旧版 CrossDesk" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                    <TextBlock Text="仅对 CrossDesk 1.7.8 以下版本生效（1.7.8 起空闲时自动认屏，无需重启）" FontSize="11"
                                                Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </CheckBox>

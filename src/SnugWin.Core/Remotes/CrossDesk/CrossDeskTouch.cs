@@ -7,7 +7,8 @@ namespace SnugWin.Core.Remotes.CrossDesk;
 
 /// <summary>
 /// CrossDesk mouse-event normalizer: converts CrossDesk's absolute-mouse touch stream
-/// (move-only slides, move+down+up taps, 0.35s client long-press) into standard finger inputs
+/// (iOS 1.7.6+ move-only slides, move+down+up taps, 0.35s client hold;
+/// Android 1.7.8+ landing-move then down/drag/up finger-as-left-button) into standard finger inputs
 /// for <see cref="TouchTranslator"/>, while passing relative-mouse cursor feeds and virtual mouse bar
 /// clicks through untouched. Faithful port of upstream <c>CrossDeskTouch.swift</c>.
 /// </summary>
@@ -17,16 +18,21 @@ public sealed class CrossDeskTouch : ITouchNormalizer
     {
         Unknown,
         Finger,
+        /// <summary>Android absolute mouse: finger acts as left mouse button (press, drag, release), like DirectTouch.</summary>
+        Button,
         Cursor
     }
 
     public const double ClientHoldDelay = 0.35;
     public const double HoldAfterDown = TouchTranslator.HoldDuration - ClientHoldDelay; // 0.15s
     public const double TouchMoveLead = 0.02;
+    public const double ButtonPressLag = 0.6;
     public const double SlideEnd = 0.3;
     public const double LandingGap = 0.15;
     public const double LandingJump = 80.0;
     public const double PauseGap = 0.06;
+    public const double TapWobble = TouchTranslator.Slop;
+    public const int StrayMoves = 3;
     public const double GestureGap = 0.25;
     public const double VoteWindow = 10.0;
     public const double SamePlace = 0.5;
@@ -40,6 +46,7 @@ public sealed class CrossDeskTouch : ITouchNormalizer
         PointerEventKind.LeftUp
     };
 
+    private readonly DirectTouch _direct = new();
     private bool _hasPress;
     private bool _pressIsVirtual;
     private PointerEvent _pressDown;
@@ -48,8 +55,10 @@ public sealed class CrossDeskTouch : ITouchNormalizer
     private PointerEvent? _slide;
     private PointerEvent? _paused;
     private PointerEvent? _candidate;
+    private PointerEvent? _landing;
     private PointerEvent? _last;
     private int _cursorRun;
+    private int _strays;
 
     public FeedKind Feed { get; private set; } = FeedKind.Unknown;
 
@@ -71,8 +80,7 @@ public sealed class CrossDeskTouch : ITouchNormalizer
         if (_paused is { } p && time >= p.Time + TouchMoveLead)
         {
             _paused = null;
-            _slide = p;
-            inputs.Add(new TouchInput(TouchInputKind.Drag, p.Location, p.Time));
+            inputs.AddRange(SlideOn(p));
         }
 
         if (_slide is { } s && time >= s.Time + SlideEnd)
@@ -89,7 +97,32 @@ public sealed class CrossDeskTouch : ITouchNormalizer
         try
         {
             var before = SettlePaused(ev);
+            if (ev.Kind == PointerEventKind.LeftDown && Feed != FeedKind.Button && PressesLikeAButton(ev))
+            {
+                before.AddRange(InterruptSlide(ev.Time));
+                _candidate = null;
+                _hasPress = false;
+                _pressIsVirtual = false;
+                _pressHeld = false;
+                _strays = 0;
+                Feed = FeedKind.Button;
+            }
+
             Vote(ev);
+
+            if (Feed == FeedKind.Button && EscapesButton(ev))
+            {
+                Feed = FeedKind.Finger;
+                _candidate = _last;
+            }
+
+            if (Feed == FeedKind.Button)
+            {
+                var current = _direct.Normalize(ev);
+                if (current.Before.Count > 0)
+                    before.AddRange(current.Before);
+                return new Normalized(before, current.Current);
+            }
 
             switch (ev.Kind)
             {
@@ -97,11 +130,7 @@ public sealed class CrossDeskTouch : ITouchNormalizer
                     return HandleMove(ev, before);
 
                 case PointerEventKind.LeftDown:
-                    if (_slide is { } s)
-                    {
-                        before.Add(new TouchInput(TouchInputKind.Release, s.Location, ev.Time));
-                        _slide = null;
-                    }
+                    before.AddRange(InterruptSlide(ev.Time));
                     _candidate = null;
 
                     if (_last is { } l
@@ -165,6 +194,7 @@ public sealed class CrossDeskTouch : ITouchNormalizer
         }
         finally
         {
+            TrackLanding(ev);
             _last = ev;
         }
     }
@@ -204,11 +234,20 @@ public sealed class CrossDeskTouch : ITouchNormalizer
 
         if (_candidate is { } c && ev.Time - c.Time < SlideEnd && !Landed(ev, c))
         {
-            _candidate = null;
-            _slide = ev;
-            before.Add(new TouchInput(TouchInputKind.Press, c.Location, c.Time));
-            before.Add(TouchInput.Recognized(TouchGesture.Slide, c.Location, c.Time));
-            return new Normalized(before, new TouchInput(TouchInputKind.Drag, ev.Location, ev.Time));
+            double d = Distance(c.Location, ev.Location);
+            // Ignore stationary move at candidate (Android emits a second move at landing right before LeftDown).
+            if (d <= SamePlace)
+                return new Normalized(before, null);
+            if (d < TapWobble)
+            {
+                _paused = ev;
+                return new Normalized(before, null);
+            }
+            var inputs = SlideOn(ev);
+            var drag = inputs[^1];
+            inputs.RemoveAt(inputs.Count - 1);
+            before.AddRange(inputs);
+            return new Normalized(before, drag);
         }
 
         _candidate = ev;
@@ -229,9 +268,75 @@ public sealed class CrossDeskTouch : ITouchNormalizer
             return list;
         }
 
-        _slide = p;
-        list.Add(new TouchInput(TouchInputKind.Drag, p.Location, p.Time));
-        return list;
+        return SlideOn(p);
+    }
+
+    private List<TouchInput> SlideOn(PointerEvent ev)
+    {
+        var inputs = new List<TouchInput>();
+        if (_slide is null && _candidate is { } c)
+        {
+            _candidate = null;
+            inputs.Add(new TouchInput(TouchInputKind.Press, c.Location, c.Time));
+            inputs.Add(TouchInput.Recognized(TouchGesture.Slide, c.Location, c.Time));
+        }
+        _slide = ev;
+        inputs.Add(new TouchInput(TouchInputKind.Drag, ev.Location, ev.Time));
+        return inputs;
+    }
+
+    private List<TouchInput> InterruptSlide(double time)
+    {
+        if (_slide is not { } s)
+            return [];
+        _slide = null;
+        return [new TouchInput(TouchInputKind.Release, s.Location, time)];
+    }
+
+    private bool PressesLikeAButton(PointerEvent down)
+    {
+        if (_landing is not { } land || _last is not { } l || l.Kind != PointerEventKind.Move)
+            return false;
+        if (!(l.Time > land.Time && down.Time - l.Time <= TouchMoveLead))
+            return false;
+        if (Distance(l.Location, down.Location) > SamePlace || Distance(land.Location, down.Location) > SamePlace)
+            return false;
+        return l.Time - land.Time <= ButtonPressLag;
+    }
+
+    private bool EscapesButton(PointerEvent ev)
+    {
+        if (ev.Kind != PointerEventKind.Move || _last is not { } l)
+        {
+            _strays = 0;
+            return false;
+        }
+        double d = Distance(l.Location, ev.Location);
+        if (ev.Time - l.Time >= GestureGap)
+        {
+            _strays = d >= LandingJump ? 1 : 0;
+        }
+        else if (_strays > 0 && d > SamePlace)
+        {
+            _strays++;
+        }
+        if (_strays < StrayMoves)
+            return false;
+        _strays = 0;
+        return true;
+    }
+
+    private void TrackLanding(PointerEvent ev)
+    {
+        if (ev.Kind != PointerEventKind.Move)
+        {
+            _landing = null;
+            return;
+        }
+        if (_landing is { } land && Distance(land.Location, ev.Location) <= SamePlace)
+            return;
+        bool quiet = _last is not { } l || l.Kind != PointerEventKind.Move || ev.Time - l.Time >= GestureGap;
+        _landing = quiet ? ev : null;
     }
 
     private void Vote(PointerEvent ev)
@@ -253,7 +358,7 @@ public sealed class CrossDeskTouch : ITouchNormalizer
         else
         {
             _cursorRun = 0;
-            if (d >= LandingJump)
+            if (d >= LandingJump && Feed != FeedKind.Button)
                 Feed = FeedKind.Finger;
         }
     }

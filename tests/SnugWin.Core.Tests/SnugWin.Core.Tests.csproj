@@ -23,7 +23,7 @@
     <None Include="..\..\Assets\device-models.json" Link="Assets\device-models.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="Fixtures\RustDesk\**\*">
+    <None Include="Fixtures\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

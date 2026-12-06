@@ -43,7 +43,7 @@ internal sealed class DeskCore
 
     public event Action<PhoneDeskState>? StateChanged;
 
-    public DeskCore(string screenId, string screenName, ScreenFit fit, DeskEnvironment env, DeskModeState initialMode, bool staysOnDismiss)
+    public DeskCore(string screenId, string screenName, ScreenFit fit, DeskEnvironment env, DeskModeState initialMode)
     {
         ScreenId = screenId;
         ScreenName = screenName;
@@ -51,8 +51,7 @@ internal sealed class DeskCore
         Env = env;
         _state = new PhoneDeskState
         {
-            Mode = initialMode,
-            StaysOnDismiss = staysOnDismiss
+            Mode = initialMode
         };
     }
 
@@ -75,9 +74,6 @@ internal sealed class DeskCore
 
     public void SetNotice(DeskNotice? notice) =>
         State = State with { Notice = notice };
-
-    public void SetStaysOnDismiss(bool staysOnDismiss) =>
-        State = State with { StaysOnDismiss = staysOnDismiss };
 
     public void UpdateQuitting(Func<HashSet<int>, HashSet<int>> mutate)
     {

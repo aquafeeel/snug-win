@@ -108,10 +108,10 @@ public sealed class RemoteContractTests
         public string InjectorExecutableName => "CrossDesk.exe";
 
         public RemoteObservation Idle() =>
-            CrossDeskRemote.Observation(running: true, sharing: false);
+            CrossDeskRemote.Observation(running: true, sharing: false, unreachable: new HashSet<uint> { 400u });
 
         public RemoteObservation Unreadable() =>
-            CrossDeskRemote.Observation(running: true, sharing: false, logReadable: false);
+            CrossDeskRemote.Observation(running: true, sharing: false, unreachable: new HashSet<uint> { 400u }, logReadable: false);
 
         public RemoteObservation Connected(IReadOnlyList<string> controllers) =>
             CrossDeskRemote.Observation(running: true, sharing: true);
@@ -133,7 +133,7 @@ public sealed class RemoteContractTests
                 .Select(id => new SnugDisplayInfo(id, $@"\\.\DISPLAY{id}", new RectD(0, 0, 540, 950)))
                 .ToArray();
             var onlineNames = online.Select(id => $"DISPLAY{id}").ToArray();
-            return CrossDeskRemote.Observation(running: true, sharing: false, unreachable: slots.Unreachable(snugs, onlineNames));
+            return CrossDeskRemote.Observation(running: true, sharing: true, unreachable: slots.Unreachable(snugs, onlineNames));
         }
 
         public IReadOnlyList<PointerEvent> TouchEvents(FingerGesture gesture)

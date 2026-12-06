@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -102,6 +103,49 @@ public sealed class CrossDeskTests
         Assert.Equal(2, last.Count);
         Assert.IsType<CrossDeskLogEvent.Started>(last[0].Event);
         Assert.IsType<CrossDeskLogEvent.DisplaySlot>(last[1].Event);
+
+        // LastListing slices from Started + non-zero slot, or from slot=0 when idle re-listing without Started
+        var restarted = new[]
+        {
+            parsed[0],
+            parsed[1],
+            CrossDeskLogLine.Parse(LogLine("20:15:00.000", "Logger initialized", null))!,
+            CrossDeskLogLine.Parse(LogLine("20:15:00.010", "DXGI: session display slot=1 name='DISPLAY2' available=true bounds=(1920,0;540,950), selected=false"))!
+        };
+        var restartedListing = CrossDeskLogLine.LastListing(restarted);
+        Assert.Equal(2, restartedListing.Count);
+        Assert.IsType<CrossDeskLogEvent.Started>(restartedListing[0].Event);
+
+        CrossDeskLogLine[] relistParsed =
+        [
+            .. parsed,
+            CrossDeskLogLine.Parse(LogLine("20:20:00.000", "DXGI: session display slot=0 name='DISPLAY1' available=true bounds=(0,0;1920,1080), selected=true"))!,
+            CrossDeskLogLine.Parse(LogLine("20:20:00.010", "DXGI: session display slot=1 name='DISPLAY2' available=true bounds=(1920,0;540,950), selected=false"))!
+        ];
+        var lastListing = CrossDeskLogLine.LastListing(relistParsed);
+        Assert.Equal(2, lastListing.Count);
+        Assert.True(lastListing[0].StartsListing);
+        Assert.Equal(1, Assert.IsType<CrossDeskLogEvent.DisplaySlot>(lastListing[1].Event).Slot);
+    }
+
+    [Fact]
+    public void CrossDeskRemote_RelistsWhenIdleAndUnreachableOnlyWhilePresent()
+    {
+        Assert.Null(CrossDeskRemote.Observation(running: true, sharing: false, unreachable: new HashSet<uint> { 400u }).UnreachableDisplays);
+        Assert.Null(CrossDeskRemote.Observation(running: false, sharing: true, unreachable: new HashSet<uint> { 400u }).UnreachableDisplays);
+        Assert.Equal([400u], CrossDeskRemote.Observation(running: true, sharing: true, unreachable: new HashSet<uint> { 400u }).UnreachableDisplays);
+
+        Assert.True(CrossDeskRemote.RelistsWhenIdle("v1.7.8-1-20261201"));
+        Assert.True(CrossDeskRemote.RelistsWhenIdle("v1.7.8-20261201"));
+        Assert.True(CrossDeskRemote.RelistsWhenIdle("1.7.8.0"));
+        Assert.True(CrossDeskRemote.RelistsWhenIdle("1.10.0"));
+        Assert.False(CrossDeskRemote.RelistsWhenIdle("v1.7.7-20261124"));
+        Assert.False(CrossDeskRemote.RelistsWhenIdle("1.7.7.0"));
+        Assert.False(CrossDeskRemote.RelistsWhenIdle("v1.7.6-20261112"));
+        Assert.Null(CrossDeskRemote.RelistsWhenIdle("v2"));
+        Assert.Null(CrossDeskRemote.RelistsWhenIdle(""));
+        Assert.Null(CrossDeskRemote.RelistsWhenIdle(null));
+        Assert.Null(CrossDeskRemote.RelistsWhenIdle("nightly"));
     }
 
     [Fact]
@@ -133,6 +177,18 @@ public sealed class CrossDeskTests
         Assert.Null(slots.Displays);
         slots.Take(LogLine("20:10:00.100", "DXGI: session display slot=0 name='DISPLAY1' available=true bounds=(0,0;2560,1600), selected=true"));
         Assert.Equal([2u], slots.Unreachable([snug2], ["DISPLAY1", "DISPLAY2"])!);
+
+        // 1.7.8 idle re-listing without Logger initialized expands and shrinks cleanly
+        slots.Take(LogLine("20:15:00.000", "DXGI: session display slot=0 name='DISPLAY1' available=true bounds=(0,0;2560,1600), selected=true"));
+        slots.Take(LogLine("20:15:00.000", "DXGI: session display slot=1 name='DISPLAY2' available=true bounds=(2560,0;540,950), selected=false"));
+        slots.Take(LogLine("20:15:00.000", "DXGI: session display slot=2 name='DISPLAY3' available=true bounds=(3100,0;540,950), selected=false"));
+        Assert.Equal(3, slots.Displays!.Count);
+        Assert.Empty(slots.Unreachable([snug2, snug3], ["DISPLAY1", "DISPLAY2", "DISPLAY3"])!);
+
+        slots.Take(LogLine("20:16:00.000", "DXGI: session display slot=0 name='DISPLAY1' available=true bounds=(0,0;2560,1600), selected=true"));
+        slots.Take(LogLine("20:16:00.000", "DXGI: session display slot=1 name='DISPLAY3' available=true bounds=(3100,0;540,950), selected=false"));
+        Assert.Equal(2, slots.Displays!.Count);
+        Assert.Empty(slots.Unreachable([snug3], ["DISPLAY1", "DISPLAY3"])!);
     }
 
     [Fact]
@@ -413,7 +469,7 @@ public sealed class CrossDeskTests
     }
 
     [Fact]
-    public void RemoteAdapter_AttachedGuiSlotsRollbackToPersistentHostInSameLog()
+    public void RemoteAdapter_AttachedGuiSlotsRollbackAndLegacyIdleRestartReconciliation()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"snug-crossdesk-gui-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
@@ -436,23 +492,49 @@ public sealed class CrossDeskTests
             var t0 = DateTimeOffset.Now;
             DateTimeOffset? oldestStart = t0.AddMinutes(-21);
             var online = new[] { "DISPLAY1", "DISPLAY57" };
-            var adapter = new CrossDeskRemoteAdapter(
+            var snug57 = new SnugDisplayInfo(0, @"\\.\DISPLAY57", new RectD(2560, 0, 540, 950), OnlineAt: t0.AddSeconds(-30));
+
+            // 1) Legacy (< 1.7.8): GUI's DISPLAY57 rolls back to host's DISPLAY1, flags idle auto-restart, and suppresses false reconnect warning
+            var legacyAdapter = new CrossDeskRemoteAdapter(
                 logPath,
                 findPid: () => pid,
                 isAlive: p => pid == p,
                 isInstalled: () => true,
                 onlineDeviceNames: () => online,
-                oldestStartTime: () => oldestStart);
+                oldestStartTime: () => oldestStart,
+                getVersion: () => "v1.7.7-20261124");
 
-            var snug57 = new SnugDisplayInfo(0, @"\\.\DISPLAY57", new RectD(2560, 0, 540, 950), OnlineAt: t0.AddSeconds(-30));
+            var l1 = legacyAdapter.Sample(t0, wasConnected: false, [snug57]);
+            Assert.True(legacyAdapter.IsLegacyVersion);
+            Assert.True(legacyAdapter.HasLegacyUnseenScreensOnIdle);
+            Assert.Null(l1.Observation.UnreachableDisplays);
+            Assert.Contains("DISPLAY1", l1.Observation.Evidence);
+            Assert.DoesNotContain("DISPLAY57", l1.Observation.Evidence);
 
-            // GUI's DISPLAY57 must be rolled back to persistent host's DISPLAY1 -> DISPLAY57 is unreachable!
-            var r1 = adapter.Sample(t0, wasConnected: false, [snug57]);
-            Assert.Equal([0u], r1.Observation.UnreachableDisplays);
-            Assert.Contains("DISPLAY1", r1.Observation.Evidence);
-            Assert.DoesNotContain("DISPLAY57", r1.Observation.Evidence);
+            // 2) Modern (>= 1.7.8): NEVER flags idle auto-restart even when oldestStart < OnlineAt; reports unreachable ONLY when sharing
+            var modernAdapter = new CrossDeskRemoteAdapter(
+                logPath,
+                findPid: () => pid,
+                isAlive: p => pid == p,
+                isInstalled: () => true,
+                onlineDeviceNames: () => online,
+                oldestStartTime: () => oldestStart,
+                getVersion: () => CrossDeskRemote.VerifiedVersion);
 
-            // Restart CrossDesk (new PID + fresh host startup sees DISPLAY57 without AttachedToPersistentHost)
+            var mIdle = modernAdapter.Sample(t0, wasConnected: false, [snug57]);
+            Assert.False(modernAdapter.IsLegacyVersion);
+            Assert.False(modernAdapter.HasLegacyUnseenScreensOnIdle);
+            Assert.Null(mIdle.Observation.UnreachableDisplays);
+
+            // When 1.7.8 starts sharing with DISPLAY57 missing, Observation reports [0u]; after idle re-list of slot=1 DISPLAY57, sharing clears it
+            using (var sw = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)))
+            {
+                sw.WriteLine(LogLine("22:58:10.000", "Requested display and system idle-sleep inhibition for screen sharing"));
+            }
+            var mSharing = modernAdapter.Sample(t0.AddSeconds(1), wasConnected: false, [snug57]);
+            Assert.Equal([0u], mSharing.Observation.UnreachableDisplays);
+
+            // Restart legacy CrossDesk (new PID + fresh host startup sees DISPLAY57 without AttachedToPersistentHost)
             pid = 51000;
             oldestStart = t0.AddSeconds(5);
             using (var sw = new StreamWriter(new FileStream(logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)))
@@ -462,9 +544,8 @@ public sealed class CrossDeskTests
                 sw.WriteLine(LogLine("22:59:00.200", "DXGI: session display slot=1 name='DISPLAY57' available=true bounds=(2560,0;540,950), selected=false", "screen_capturer_dxgi.cpp:223"));
             }
 
-            var r2 = adapter.Sample(t0.AddSeconds(6), wasConnected: false, [snug57]);
-            Assert.NotNull(r2.Observation.UnreachableDisplays);
-            Assert.Empty(r2.Observation.UnreachableDisplays!);
+            _ = legacyAdapter.Sample(t0.AddSeconds(6), wasConnected: false, [snug57]);
+            Assert.False(legacyAdapter.HasLegacyUnseenScreensOnIdle);
         }
         finally
         {
@@ -473,14 +554,13 @@ public sealed class CrossDeskTests
     }
 
     [Fact]
-    public void RemoteAdapter_OldestCrossDeskStartTimeBeforeOnlineAtMarksDisplayUnreachable()
+    public void RemoteAdapter_OldestCrossDeskStartTimeBeforeOnlineAt_GatedStrictlyToLegacyVersion()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"snug-crossdesk-time-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
         string logPath = Path.Combine(tempDir, "crossdesk.log");
         try
         {
-            // Log only contains a GUI attach block (host startup rotated out), so slot map is null.
             File.WriteAllLines(logPath,
             [
                 LogLine("22:58:00.000", "Logger initialized", null),
@@ -492,25 +572,39 @@ public sealed class CrossDeskTests
             int? pid = 43652;
             var t0 = DateTimeOffset.Now;
             DateTimeOffset? oldestStart = t0.AddMinutes(-20);
-            var adapter = new CrossDeskRemoteAdapter(
+            var snug57 = new SnugDisplayInfo(0, @"\\.\DISPLAY57", new RectD(2560, 0, 540, 950), OnlineAt: t0.AddMinutes(-1));
+
+            // 1.7.8 ignores oldestStart < OnlineAt and never triggers idle auto-restart
+            var v178Adapter = new CrossDeskRemoteAdapter(
                 logPath,
                 findPid: () => pid,
                 isAlive: p => pid == p,
                 isInstalled: () => true,
                 onlineDeviceNames: () => ["DISPLAY1", "DISPLAY57"],
-                oldestStartTime: () => oldestStart);
+                oldestStartTime: () => oldestStart,
+                getVersion: () => CrossDeskRemote.VerifiedVersion);
+            var m = v178Adapter.Sample(t0, wasConnected: false, [snug57]);
+            Assert.False(v178Adapter.HasLegacyUnseenScreensOnIdle);
+            Assert.Null(m.Observation.UnreachableDisplays);
 
-            var snug57 = new SnugDisplayInfo(0, @"\\.\DISPLAY57", new RectD(2560, 0, 540, 950), OnlineAt: t0.AddMinutes(-1));
+            // Legacy < 1.7.8 honors oldestStart < OnlineAt for idle rescue, and clears once restarted after OnlineAt
+            var legacyAdapter = new CrossDeskRemoteAdapter(
+                logPath,
+                findPid: () => pid,
+                isAlive: p => pid == p,
+                isInstalled: () => true,
+                onlineDeviceNames: () => ["DISPLAY1", "DISPLAY57"],
+                oldestStartTime: () => oldestStart,
+                getVersion: () => "1.7.7.0");
 
-            // Even with null committed slots, oldestStart < OnlineAt marks display #0 unreachable.
-            var r1 = adapter.Sample(t0, wasConnected: false, [snug57]);
-            Assert.Equal([0u], r1.Observation.UnreachableDisplays);
+            var l1 = legacyAdapter.Sample(t0, wasConnected: false, [snug57]);
+            Assert.True(legacyAdapter.HasLegacyUnseenScreensOnIdle);
+            Assert.Null(l1.Observation.UnreachableDisplays);
 
-            // Once CrossDesk restarts AFTER display OnlineAt, timestamp guard clears.
             pid = 52000;
             oldestStart = t0.AddSeconds(5);
-            var r2 = adapter.Sample(t0.AddSeconds(6), wasConnected: false, [snug57]);
-            Assert.True(r2.Observation.UnreachableDisplays is null || r2.Observation.UnreachableDisplays.Count == 0);
+            _ = legacyAdapter.Sample(t0.AddSeconds(6), wasConnected: false, [snug57]);
+            Assert.False(legacyAdapter.HasLegacyUnseenScreensOnIdle);
         }
         finally
         {
@@ -518,15 +612,317 @@ public sealed class CrossDeskTests
         }
     }
 
+    [Fact]
+    public void CrossDeskTouch_Android178GesturesAndSwitchesWorkCleanly()
+    {
+        static IEnumerable<PointerEvent> AndroidTouch(PointD p, double t, double lead = 0.04) =>
+        [
+            new(PointerEventKind.Move, p, t),
+            new(PointerEventKind.Move, p, t + lead),
+            new(PointerEventKind.LeftDown, p, t + lead + 0.0005)
+        ];
+
+        static IEnumerable<PointerEvent> FingerWarmUp() =>
+        [
+            Ev(PointerEventKind.Move, 100, 100, 0.0),
+            Ev(PointerEventKind.LeftDown, 100, 100, 0.0005),
+            Ev(PointerEventKind.LeftUp, 100, 100, 0.001),
+            Ev(PointerEventKind.Move, 300, 400, 1.0),
+            Ev(PointerEventKind.Move, 300, 440, 1.016),
+            Ev(PointerEventKind.Move, 300, 490, 1.032)
+        ];
+
+        // 1. Android slide -> FeedKind.Button, [Press, Drag..., Release] (no Hold)
+        var slideTouch = new CrossDeskTouch();
+        var slide = RunNormalizer([
+            .. AndroidTouch(new PointD(300, 400), 1.0),
+            .. Enumerable.Range(1, 5).Select(i => Ev(PointerEventKind.LeftDrag, 300, 400 - i * 30, 1.05 + i * 0.016)),
+            Ev(PointerEventKind.LeftUp, 300, 250, 1.2)
+        ], slideTouch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Button, slideTouch.Feed);
+        Assert.Equal(
+            [TouchInputKind.Press, TouchInputKind.Drag, TouchInputKind.Drag, TouchInputKind.Drag, TouchInputKind.Drag, TouchInputKind.Drag, TouchInputKind.Release],
+            slide.Inputs.Select(i => i.Kind).ToArray());
+        Assert.Empty(slide.Problems);
+
+        // 2. Android tap after finger warmup -> Press, Release (not slide)
+        var tapTouch = new CrossDeskTouch();
+        var warmRun = RunNormalizer(FingerWarmUp(), tapTouch, advanceTo: 2.0);
+        Assert.Equal(CrossDeskTouch.FeedKind.Finger, tapTouch.Feed);
+        var tapRun = ContinueNormalizer(tapTouch, [.. AndroidTouch(new PointD(600, 900), 2.0, lead: 0.09), Ev(PointerEventKind.LeftUp, 600, 900, 2.0912)], advanceTo: 3.0);
+        Assert.Equal([TouchInputKind.Press, TouchInputKind.Release], tapRun.Inputs.Select(i => i.Kind).ToArray());
+
+        // 3. Android phone tap wobble (< TapWobble) -> Press, Release even before Button recognition
+        var wobbleTouch = new CrossDeskTouch();
+        _ = RunNormalizer(FingerWarmUp(), wobbleTouch, advanceTo: 2.0);
+        var wobbleRun = ContinueNormalizer(wobbleTouch,
+        [
+            Ev(PointerEventKind.Move, 600, 900, 2.0),
+            Ev(PointerEventKind.Move, 602, 902.2, 2.08),
+            Ev(PointerEventKind.LeftDown, 602, 902.2, 2.0805),
+            Ev(PointerEventKind.LeftUp, 602, 902.2, 2.081)
+        ], advanceTo: 3.0);
+        Assert.Equal([TouchInputKind.Press, TouchInputKind.Release], wobbleRun.Inputs.Select(i => i.Kind).ToArray());
+        Assert.Empty(wobbleRun.Problems);
+
+        // 4. Slow start (0.55s <= ButtonPressLag 0.6s) -> Button, Press/Drag/Release
+        var slowTouch = new CrossDeskTouch();
+        var slowRun = RunNormalizer([
+            .. AndroidTouch(new PointD(300, 400), 1.0, lead: 0.55),
+            Ev(PointerEventKind.LeftDrag, 300, 360, 1.6),
+            Ev(PointerEventKind.LeftUp, 300, 300, 1.65)
+        ], slowTouch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Button, slowTouch.Feed);
+        Assert.Equal([TouchInputKind.Press, TouchInputKind.Drag, TouchInputKind.Release], slowRun.Inputs.Select(i => i.Kind).ToArray());
+
+        // 5. Android -> iOS absolute slide (3 stray moves escapes back to Finger)
+        var escapeTouch = new CrossDeskTouch();
+        _ = RunNormalizer([
+            .. AndroidTouch(new PointD(300, 400), 1.0),
+            Ev(PointerEventKind.LeftDrag, 300, 360, 1.06),
+            Ev(PointerEventKind.LeftUp, 300, 300, 1.1)
+        ], escapeTouch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Button, escapeTouch.Feed);
+        var iosFollow = ContinueNormalizer(
+            escapeTouch,
+            Enumerable.Range(0, 8).Select(i => Ev(PointerEventKind.Move, 600, 900 - i * 15, 3.0 + i * 0.016)),
+            advanceTo: 4.0);
+        Assert.Equal(CrossDeskTouch.FeedKind.Finger, escapeTouch.Feed);
+        Assert.Equal(TouchInputKind.Press, iosFollow.Inputs[0].Kind);
+        Assert.Equal(TouchGesture.Slide, iosFollow.Inputs[1].Gesture);
+        Assert.Equal(TouchInputKind.Release, iosFollow.Inputs[^1].Kind);
+        Assert.Empty(iosFollow.Problems);
+
+        // 6. Android stays Button across jumps & wobble taps
+        var stayTouch = new CrossDeskTouch();
+        var stayRun = RunNormalizer([
+            .. AndroidTouch(new PointD(300, 400), 1.0),
+            Ev(PointerEventKind.LeftDrag, 300, 360, 1.06),
+            Ev(PointerEventKind.LeftUp, 300, 300, 1.1),
+            Ev(PointerEventKind.Move, 600, 900, 2.0),
+            Ev(PointerEventKind.Move, 602, 902, 2.08),
+            Ev(PointerEventKind.LeftDown, 602, 902, 2.0805),
+            Ev(PointerEventKind.LeftUp, 602, 902, 2.081),
+            .. AndroidTouch(new PointD(600, 900), 3.0),
+            Ev(PointerEventKind.LeftDrag, 600, 860, 3.06),
+            Ev(PointerEventKind.LeftUp, 600, 800, 3.1)
+        ], stayTouch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Button, stayTouch.Feed);
+        Assert.Equal(
+            [TouchInputKind.Press, TouchInputKind.Drag, TouchInputKind.Release, TouchInputKind.Press, TouchInputKind.Release, TouchInputKind.Press, TouchInputKind.Drag, TouchInputKind.Release],
+            stayRun.Inputs.Select(i => i.Kind).ToArray());
+
+        // 7. Android -> Relative cursor switches to FeedKind.Cursor
+        var cursorSwitch = new CrossDeskTouch();
+        _ = RunNormalizer([
+            .. AndroidTouch(new PointD(300, 400), 1.0),
+            Ev(PointerEventKind.LeftDrag, 300, 360, 1.06),
+            Ev(PointerEventKind.LeftUp, 300, 300, 1.1),
+            Ev(PointerEventKind.Move, 300, 300, 2.0), Ev(PointerEventKind.Move, 300, 320, 2.016),
+            Ev(PointerEventKind.Move, 300, 320, 3.0), Ev(PointerEventKind.Move, 300, 340, 3.016),
+            Ev(PointerEventKind.Move, 300, 340, 4.0), Ev(PointerEventKind.Move, 300, 360, 4.016)
+        ], cursorSwitch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Cursor, cursorSwitch.Feed);
+    }
+
+    [Fact]
+    public void CrossDeskTouch_ReplaysRecordedFixturesWithValidGrammar()
+    {
+        var iosAbs = LoadRecording("ios-1.7.6-absolute.log");
+        var iosRel = LoadRecording("ios-1.7.6-relative.log");
+        var androidAbs = LoadRecording("android-1.7.8-absolute.log");
+
+        // iOS 1.7.6 absolute
+        var rAbs = RunReplay(iosAbs);
+        Assert.Equal(11, rAbs.Clicks);
+        Assert.Equal(2, rAbs.CoastStops);
+        Assert.Equal(4, rAbs.RightClicks);
+        Assert.Equal(1, rAbs.Selections);
+        Assert.Equal(14, rAbs.Slides);
+        Assert.True(rAbs.Flings > 0);
+
+        // iOS 1.7.6 relative
+        var rRel = RunReplay(iosRel);
+        Assert.Equal(0, rRel.Slides);
+        Assert.Equal(0, rRel.SwallowedMoves);
+        Assert.Equal(10, rRel.Clicks);
+        Assert.Equal(3, rRel.Selections);
+
+        // iOS 1.7.6 close button
+        var withClose = RunReplay(iosAbs,
+            new TouchRegion(new RectD(-3000, -3000, 6000, 6000), 2.0,
+                new CloseButton(new RectD(733, -550, 20, 20), 7, RectD.Zero)));
+        Assert.Equal(2, withClose.Closes);
+        Assert.Equal(9, withClose.Clicks);
+
+        // Android 1.7.8 absolute
+        var rAnd = RunReplay(androidAbs);
+        Assert.Equal(0, rAnd.Selections);
+        Assert.Equal(3, rAnd.Slides);
+        Assert.True(rAnd.Flings > 0);
+        Assert.Equal(5, rAnd.Clicks);
+        Assert.Equal(1, rAnd.CoastStops);
+        Assert.Equal(0, rAnd.RightClicks);
+
+        var andTouch = new CrossDeskTouch();
+        _ = RunNormalizer(androidAbs, andTouch);
+        Assert.Equal(CrossDeskTouch.FeedKind.Button, andTouch.Feed);
+
+        // Grammar holds for every recording
+        foreach (var events in new[] { iosAbs, iosRel, androidAbs })
+        {
+            var run = RunNormalizer(events, advanceTo: double.PositiveInfinity);
+            Assert.Empty(run.Problems);
+        }
+    }
+
+    private static List<PointerEvent> LoadRecording(string fileName)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "CrossDesk", fileName);
+        var kinds = new Dictionary<string, PointerEventKind>(StringComparer.Ordinal)
+        {
+            ["move"] = PointerEventKind.Move,
+            ["Ldown"] = PointerEventKind.LeftDown,
+            ["Ldrag"] = PointerEventKind.LeftDrag,
+            ["Lup"] = PointerEventKind.LeftUp
+        };
+        var result = new List<PointerEvent>();
+        foreach (string rawLine in File.ReadLines(path))
+        {
+            var fields = rawLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length < 3
+                || !double.TryParse(fields[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                || !kinds.TryGetValue(fields[1], out var kind))
+                continue;
+
+            string coord = fields[2].Trim('(', ')');
+            var xy = coord.Split(',');
+            if (xy.Length != 2
+                || !double.TryParse(xy[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+                || !double.TryParse(xy[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double y))
+                continue;
+
+            double? ts = null;
+            for (int i = 3; i < fields.Length; i++)
+            {
+                if (fields[i].StartsWith("ts=", StringComparison.Ordinal)
+                    && double.TryParse(fields[i].AsSpan(3), NumberStyles.Float, CultureInfo.InvariantCulture, out double ns))
+                {
+                    ts = ns / 1e9;
+                }
+            }
+            result.Add(new PointerEvent(kind, new PointD(x, y), ts ?? seconds));
+        }
+        return result;
+    }
+
+    private sealed class ReplayStats
+    {
+        public int Clicks, Selections, RightClicks, Closes, Slides, Flings, CoastStops, SwallowedMoves;
+    }
+
+    private static ReplayStats RunReplay(IReadOnlyList<PointerEvent> events, TouchRegion? customRegion = null)
+    {
+        TouchRegion[] regions = [customRegion ?? new TouchRegion(new RectD(-3000, -3000, 6000, 6000), 2.0)];
+        var pipeline = new TouchPipeline([static () => new CrossDeskTouch()]);
+        var stats = new ReplayStats();
+        double time = 0;
+        double coastClock = 0;
+
+        void Count(TouchStep step, PointerEventKind? kind, double t)
+        {
+            var cmds = step.Actions.OfType<TouchAction.Perform>().Select(a => a.Command).ToArray();
+            if (cmds.OfType<TouchCommand.ReplayCurrent>().Any())
+            {
+                if (kind == PointerEventKind.LeftUp) stats.Clicks++;
+                else stats.Selections++;
+            }
+            foreach (var cmd in cmds)
+            {
+                switch (cmd)
+                {
+                    case TouchCommand.RightClick:
+                        stats.RightClicks++;
+                        break;
+                    case TouchCommand.CloseWindow:
+                        stats.Closes++;
+                        break;
+                    case TouchCommand.Scroll s when s.Step.Phase == ScrollPhase.Began:
+                        stats.Slides++;
+                        break;
+                    case TouchCommand.Scroll s when s.Step.Phase == ScrollPhase.Ended && pipeline.IsCoasting:
+                        stats.Flings++;
+                        coastClock = t;
+                        break;
+                    case TouchCommand.Scroll s when s.Step.Momentum == MomentumPhase.End && kind == PointerEventKind.LeftDown:
+                        stats.CoastStops++;
+                        break;
+                }
+            }
+        }
+
+        void Advance(double target)
+        {
+            while (true)
+            {
+                double? frame = pipeline.IsCoasting ? coastClock + 1.0 / Momentum.FrameRate : null;
+                double? due = pipeline.Deadline;
+                if (frame is { } f && f <= target && f < (due ?? double.PositiveInfinity))
+                {
+                    coastClock = f;
+                    _ = pipeline.MomentumFrame();
+                }
+                else if (due is { } d && d <= target)
+                {
+                    Count(pipeline.Tick(d, regions), null, d);
+                }
+                else
+                {
+                    break;
+                }
+            }
+            time = target;
+        }
+
+        foreach (var ev in events)
+        {
+            Advance(ev.Time);
+            var step = pipeline.Take(ev, 0, regions);
+            Count(step, ev.Kind, ev.Time);
+            if (ev.Kind == PointerEventKind.Move && !step.PassOriginal)
+                stats.SwallowedMoves++;
+        }
+        Advance(time + 5.0);
+        return stats;
+    }
+
     private static PointerEvent Ev(PointerEventKind kind, double x, double y, double t) =>
         new(kind, new PointD(x, y), t);
 
+    private static (List<TouchInput> Inputs, List<string> Problems) ContinueNormalizer(
+        CrossDeskTouch touch,
+        IEnumerable<PointerEvent> events,
+        double? advanceTo = null)
+    {
+        var grammar = new TouchGrammar();
+        return FeedEvents(touch, events, grammar, advanceTo);
+    }
+
     private static (List<TouchInput> Inputs, List<string> Problems) RunNormalizer(
         IEnumerable<PointerEvent> events,
-        CrossDeskTouch? touch = null)
+        CrossDeskTouch? touch = null,
+        double? advanceTo = null)
     {
         touch ??= new CrossDeskTouch();
-        var grammar = new TouchGrammar();
+        return FeedEvents(touch, events, new TouchGrammar(), advanceTo);
+    }
+
+    private static (List<TouchInput> Inputs, List<string> Problems) FeedEvents(
+        CrossDeskTouch touch,
+        IEnumerable<PointerEvent> events,
+        TouchGrammar grammar,
+        double? advanceTo)
+    {
         var inputs = new List<TouchInput>();
         var problems = new List<string>();
 
@@ -549,6 +945,12 @@ public sealed class CrossDeskTests
             Take(n.Before, synthesized: true);
             if (n.Current is { } current)
                 Take([current], synthesized: false);
+        }
+
+        if (advanceTo is { } target)
+        {
+            while (touch.Deadline is { } due && due <= target)
+                Take(touch.Tick(due), synthesized: true);
         }
 
         return (inputs, problems);

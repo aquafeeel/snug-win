@@ -77,6 +77,53 @@ public static class CrossDeskHost
         }
     }
 
+    public static string? GetVersion()
+    {
+        try
+        {
+            var procs = Process.GetProcessesByName("CrossDesk");
+            try
+            {
+                foreach (var p in procs)
+                {
+                    try
+                    {
+                        string? path = p.MainModule?.FileName;
+                        if (!string.IsNullOrEmpty(path) && File.Exists(path) && ReadFileVersion(path) is { } pv)
+                            return pv;
+                    }
+                    catch { }
+                }
+            }
+            finally
+            {
+                foreach (var p in procs) p.Dispose();
+            }
+        }
+        catch { }
+
+        if (ResolveExecutablePath() is { } exe && ReadFileVersion(exe) is { } fv)
+            return fv;
+
+        return FindUninstallVersion(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
+            ?? FindUninstallVersion(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")
+            ?? FindUninstallVersion(Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+    }
+
+    private static string? ReadFileVersion(string executablePath)
+    {
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(executablePath);
+            if (!string.IsNullOrWhiteSpace(info.ProductVersion))
+                return info.ProductVersion.Trim();
+            if (!string.IsNullOrWhiteSpace(info.FileVersion))
+                return info.FileVersion.Trim();
+        }
+        catch { }
+        return null;
+    }
+
     public static bool IsInstalled()
     {
         if (FindRunningPid() is not null || IsServiceRunning())
@@ -450,6 +497,29 @@ public static class CrossDeskHost
                 {
                     string? exe = ResolveDefaultProgramFilesExe();
                     if (exe is not null) return exe;
+                }
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static string? FindUninstallVersion(RegistryKey root, string subKeyPath)
+    {
+        try
+        {
+            using var parent = root.OpenSubKey(subKeyPath);
+            if (parent is null) return null;
+            foreach (var name in parent.GetSubKeyNames())
+            {
+                using var sub = parent.OpenSubKey(name);
+                if (sub is null) continue;
+                var displayName = sub.GetValue("DisplayName") as string;
+                if (!string.IsNullOrEmpty(displayName) && displayName.Contains("CrossDesk", StringComparison.OrdinalIgnoreCase))
+                {
+                    var version = sub.GetValue("DisplayVersion") as string;
+                    if (!string.IsNullOrWhiteSpace(version))
+                        return version.Trim();
                 }
             }
         }

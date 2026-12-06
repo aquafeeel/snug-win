@@ -124,7 +124,7 @@ public partial class SettingsWindow : Window
             AboutVersionText.Text = $"当前版本：v{_controller.CurrentVersion}（{pkgLabel}）";
 
             StatusText.Text = _controller.GetStatusSummary();
-            bool hasRemoteWarning = _controller.ScreensUnseenBy is not null || _controller.ScreensWithheldBy is not null;
+            bool hasRemoteWarning = _controller.ScreensUnseenBy is not null;
             StatusIndicatorDot.Fill = hasRemoteWarning
                 ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B))
                 : (_controller.IsPhoneScreenReady
@@ -422,10 +422,9 @@ public partial class SettingsWindow : Window
         }
 
         ScreensList.ItemsSource = rows;
-        var launchOnly = _controller.LaunchOnlyRemotes;
         var perConnection = _controller.PerConnectionRemotes;
-        bool showReadyToggle = launchOnly.Count > 0 || perConnection.Count > 0 || _controller.KeepScreensReady;
-        bool showAutoRestart = launchOnly.Count > 0;
+        bool showReadyToggle = perConnection.Count > 0 || _controller.KeepScreensReady;
+        bool showAutoRestart = _controller.IsLegacyCrossDeskDetected;
         KeepScreensReadyRow.Visibility = showReadyToggle ? Visibility.Visible : Visibility.Collapsed;
         AutoRestartRemoteRow.Visibility = showAutoRestart ? Visibility.Visible : Visibility.Collapsed;
 
@@ -461,7 +460,7 @@ public partial class SettingsWindow : Window
             KeepScreensReadyCheck.IsChecked = false;
             _suppressEvents = false;
 
-            string msg = ReadyNotice.Confirm(_controller.LaunchOnlyRemotes, _controller.PerConnectionRemotes);
+            string msg = ReadyNotice.Confirm(_controller.PerConnectionRemotes);
             var ans = System.Windows.MessageBox.Show(
                 msg,
                 "提前准备虚拟屏？",

@@ -48,7 +48,17 @@ public sealed class CrossDeskSlots
             case CrossDeskLogEvent.DisplaySlot ds:
                 if (_rejectedAsGui)
                     break;
-                _slots ??= new Dictionary<int, CrossDeskDisplaySlot>();
+                if (ds.Slot == 0)
+                {
+                    // CrossDesk 1.7.8+ idle re-listing restarts from slot=0 without Logger initialized;
+                    // replace the slot map while keeping _rollbackSlots intact in case a GUI attach follows.
+                    _slots = new Dictionary<int, CrossDeskDisplaySlot>();
+                    SawUnregisteredDisplayIgnored = false;
+                }
+                else
+                {
+                    _slots ??= new Dictionary<int, CrossDeskDisplaySlot>();
+                }
                 _slots[ds.Slot] = new CrossDeskDisplaySlot(ds.Slot, ds.Name, ds.Available, ds.Bounds);
                 break;
 
