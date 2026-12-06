@@ -11,6 +11,8 @@ Known limitations and practical workarounds for SnugWin on Windows 10/11, groupe
 | Virtual display pipe & elevation required | Depends on the `virtual-display-rs` named pipe (`\\.\pipe\virtualdisplaydriver`, installable in-app under Settings). Uses an elevated `requireAdministrator` manifest for UIPI window control, CCD display changes, and injected touch interception; silent autostart uses Task Scheduler rather than `HKCU\Run` |
 | Unofficial companion | Unaffiliated with NetEase UU Remote, CrossDesk, AskLink, RustDesk, or their developers; upstream updates to remote clients may alter detection or input behavior |
 | No automatic device rotation | When switching between portrait and landscape, add one virtual screen per orientation under Settings → Multi-Screen and switch displays in your remote client |
+| Each screen fits one remote app | Proportions follow the app chosen in 「适配远控」 (Fit remote) in screen details or Screen Settings; connecting with another remote leaves black bars—add a separate screen per app if you switch frequently |
+| Phones taller than 2:1 keep thin bars in portrait | Portrait proportions are capped at 2:1; the excess renders as thin bars at the top and bottom |
 | Headless hosts without a physical monitor | Windows only exposes a default desktop when a display exists; exiting the screen in Screen Settings or disabling it in Settings restores your window layout |
 | Rare lingering virtual display after disconnect | Occurs if the remote client log misses a disconnect event; disable the screen in Settings or end the session from the tray menu to return windows and retire displays |
 | Zoomed text may persist in VS Code / Cursor if closed from inside the app | Closing a window via shortcut or menu inside the app rather than via its close button or the App Library can retain enlarged zoom; press `Ctrl + -` as indicated in the banner to restore it |
@@ -26,9 +28,10 @@ Known limitations and practical workarounds for SnugWin on Windows 10/11, groupe
 
 | Limitation | Details |
 | :--- | :--- |
-| Enumerates displays only at launch | Enable 「提前准备虚拟屏」 (Keep Screens Ready). After adding/resizing a screen or if CrossDesk starts first, restart CrossDesk (via idle silent auto-restart or One-Click Restart Remote) |
-| Exiting a screen returns windows only | Because CrossDesk cannot hot-detect newly recreated screens, Exit This Screen returns windows while keeping the display active |
-| Mobile mouse mode must be Absolute | In Relative Mouse mode, one-finger drag only moves the cursor instead of triggering native scroll & selection |
+| Windows CrossDesk 1.7.8 or later recommended | Older 1.7.7 and earlier enumerate displays only at launch (`CrossDeskCheck` flags `< 1.7.8` as unsupported and logs an error without reconnect prompts; Windows retains legacy `< 1.7.8` idle silent auto-restart and manual One-Click Restart fallback). `1.7.8+` natively re-lists displays while idle and is never idle-restarted |
+| Enumerates displays at connection time (`1.7.8+`) | With Keep Screens Ready on, screens appear immediately on connection; otherwise SnugWin creates the screen after connection, shows 「重新连接 CrossDesk 以识别新屏幕」, and reconnecting within 15 seconds makes it selectable |
+| Absolute Mouse required, with virtual mouse hidden | In Relative Mouse mode, one-finger drag only moves the cursor instead of triggering native scroll & selection. From 1.7.8 onward, a virtual mouse appears by default on each connection—taps land at its arrow tip rather than under your finger, so tap **Hide mouse** in the floating menu |
+| Drag text selection unavailable on Android | After holding ~0.4 seconds (Android system long-press timeout, adjustable in Accessibility settings), CrossDesk sends a right-click and does not forward the drag that follows; double-tap a word or use Copy / Select All in the context menu |
 
 ## AskLink (连连控)
 
