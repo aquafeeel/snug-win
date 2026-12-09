@@ -11,7 +11,7 @@ body:
     attributes:
       label: SnugWin 版本 / Version
       description: 系统托盘 SnugWin 图标 →「检查更新...」，或设置窗口右上角「版本更新与关于」
-      placeholder: "1.9.0"
+      placeholder: "1.9.1"
     validations:
       required: true
   - type: input
