@@ -1,0 +1,77 @@
+name: 问题反馈 / Bug report
+description: 屏幕、手势、窗口、远控连接等用起来不对劲
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！下面几项能省掉几轮来回追问，尽快定位问题。English is welcome.
+  - type: input
+    id: version
+    attributes:
+      label: SnugWin 版本 / Version
+      description: 系统托盘 SnugWin 图标 →「检查更新...」，或设置窗口右上角「版本更新与关于」
+      placeholder: "1.9.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本、显卡与虚拟屏驱动 / Windows, GPU & Virtual Display Driver
+      placeholder: Windows 11 24H2，RTX 4060，virtual-display-rs 0.3.1
+    validations:
+      required: true
+  - type: dropdown
+    id: remote
+    attributes:
+      label: 远控软件 / Remote app
+      options:
+        - UU远程
+        - CrossDesk
+        - 连连控
+        - RustDesk（自建服务器）
+        - 其他，或与远控无关 / Other
+    validations:
+      required: true
+  - type: input
+    id: remote-version
+    attributes:
+      label: 远控软件版本 / Remote app version
+      description: Windows 端和控制端各是多少
+      placeholder: Windows 端 4.49.1，手机端 4.48.0
+  - type: input
+    id: device
+    attributes:
+      label: 控制端设备 / Controlling device
+      description: 手机、平板或另一台电脑的型号与系统版本
+      placeholder: iPhone 16 Pro，iOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 屏幕模式 / Screen mode
+      options:
+        - 触摸模式 / Touch
+        - 桌面模式 / Desktop
+        - 不确定 / Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 做了什么操作、看到了什么、本来期望怎样；能复现的话写下步骤
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志 / Log
+      description: |
+        在 SnugWin 设置 →「驱动与日志」点击「打开日志目录」，或按 `Win + R` 输入 `%LocalAppData%\SnugWin\logs` 回车，把当天的 `snug-YYYYMMDD.log` 拖进这里（如有前一天或相近日期的日志也可一并附上）。
+        上传前可以先打开看一眼，不想公开的内容删掉即可。再写个出问题的大概时间，方便在日志里对上。
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏（可选） / Screenshots
