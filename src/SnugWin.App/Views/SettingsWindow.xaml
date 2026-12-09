@@ -615,7 +615,7 @@
                     <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="14" Padding="16,14">
                         <StackPanel>
                             <TextBlock Text="致谢与开源许可" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,6"/>
-                            <TextBlock x:Name="AboutCreditText" Text="MIT License（nicocart/snug-win），承接上游 zephyr4123/snug（v2.15.0）多屏多机型、按远控画面区域适配（「适配远控」）、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、屏幕触摸/桌面模式切换、手机/平板双档字号放大、手机/平板分辨率调节、App 资源库按最近使用排序与置顶、其它显示器相对位置善后还原、UU远程 / CrossDesk / 连连控 / RustDesk（自建服务器）多远控适配、提前准备虚拟屏与交互状态机。"
+                            <TextBlock x:Name="AboutCreditText" Text="MIT License（nicocart/snug-win），承接上游 zephyr4123/snug（v2.15.2）多屏多机型、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、屏幕触摸/桌面模式切换、手机/平板双档字号放大、手机/平板分辨率调节、App 资源库按最近使用排序与置顶、其它显示器相对位置善后还原、UU远程 / CrossDesk / 连连控 / RustDesk（自建服务器）多远控适配、提前准备虚拟屏与交互状态机。"
                                        FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                             <TextBlock Text="虚拟屏驱动基于 MolotovCherry/virtual-display-rs（0.3.1），内置 SHA-256 与签名指纹校验。"
                                        FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12"/>

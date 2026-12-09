@@ -37,7 +37,7 @@
 | **2026‑11‑18** | 💎 **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk、连连控或 RustDesk（自建服务器）。 |
 | **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控、RustDesk 均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.15.0`）的产品体验、按远控画面区域适配（「适配远控」）、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）** 原生打造。
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.15.2`）的产品体验、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）** 原生打造。
 
 ---
 
@@ -155,7 +155,7 @@
 
 ### 窗口铺满与最小宽度适配
 
-点击窗口或应用后，目标窗口自动移入并铺满虚拟屏幕；切换到另一个窗口时，原窗口自动还原至物理桌面原处（UWP / 最小化 / 全屏状态均自动恢复）。当应用自身限制最小宽度时，虚拟屏会自动平滑切换至恰好容纳的清晰宽度档位。
+点击窗口或应用后，目标窗口自动移入并铺满虚拟屏幕；切换到另一个窗口时，原窗口自动还原至物理桌面原处（UWP / 最小化 / 全屏状态均自动恢复）。当应用自身限制最小宽度，或窗口弹出比当前屏幕更宽的打开、存储等附属模态弹窗时，虚拟屏会自动平滑切换至恰好容纳的清晰宽度档位，弹窗缩小或关闭后再自动切回原档。
 
 ### 原生手势与悬浮操作条
 
@@ -260,7 +260,7 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 
 同样感谢以下项目与贡献者：
 
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供产品设计、状态机模型、触摸/桌面双模式架构、双档字号逻辑、多远控适配（含 Nexmoe、李小双、11ze、rangerTao、wenghaoping（#80，RustDesk 初版适配）等上游社区改进，及 mingtian886（#75、#62、#68）、willimxp（#69）等问题反馈）与本页素材；
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供产品设计、状态机模型、触摸/桌面双模式架构、双档字号逻辑、多远控适配（含 Nexmoe、李小双、11ze、rangerTao、wenghaoping（#80，RustDesk 初版适配）等上游社区改进，及 mingtian886（#75、#62、#68、#89）、willimxp（#69）等问题反馈）与本页素材；
 * [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按公开可观测行为对接，不含其源码；
 * [**RustDesk**](https://github.com/rustdesk/rustdesk)（AGPL-3.0）：开源远控软件；SnugWin 仅按公开可观测行为与本机接口对接，不含其源码；
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs)（MIT License）：Windows IddCx 虚拟显示器驱动与命名管道服务；
