@@ -14,6 +14,7 @@ public static unsafe partial class Win32
     public const int WM_MOUSEMOVE = 0x0200;
     public const int WM_QUIT = 0x0012;
     public const int WM_CLOSE = 0x0010;
+    public const uint WM_NULL = 0x0000;
 
     public const uint LLMHF_INJECTED = 0x00000001;
     public const uint LLMHF_LOWER_IL_INJECTED = 0x00000002;
@@ -21,10 +22,15 @@ public static unsafe partial class Win32
     public const int GWL_STYLE = -16;
     public const int GWL_EXSTYLE = -20;
     public const long WS_CAPTION = 0x00C00000L;
+    public const long WS_DLGFRAME = 0x00400000L;
     public const long WS_THICKFRAME = 0x00040000L;
+    public const long WS_EX_DLGMODALFRAME = 0x00000001L;
     public const long WS_EX_TOPMOST = 0x00000008L;
     public const long WS_EX_TOOLWINDOW = 0x00000080L;
     public const long WS_EX_APPWINDOW = 0x00040000L;
+    public const long WS_EX_NOACTIVATE = 0x08000000L;
+
+    public const int ERROR_ACCESS_DENIED = 5;
 
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
@@ -497,6 +503,15 @@ public static unsafe partial class Win32
     public static extern bool IsZoomed(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    public static extern bool IsWindowEnabled(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetLastActivePopup(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsHungAppWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out int lpdwProcessId);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -535,7 +550,7 @@ public static unsafe partial class Win32
     [DllImport("user32.dll")]
     public static extern bool PostMessageW(IntPtr hWnd, uint Msg, nuint wParam, nint lParam);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, nuint wParam, nint lParam, uint fuFlags, uint uTimeout, out nuint lpdwResult);
 
     [DllImport("user32.dll")]

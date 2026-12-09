@@ -6,7 +6,16 @@ using System.Threading.Tasks;
 
 namespace SnugWin.Core.PhoneScreen;
 
-public sealed record WindowLook(RectD Frame, bool FullScreen = false, bool Minimized = false);
+/// <summary>
+/// Observed window geometry and state. <paramref name="Sheet"/> holds the size of any attached
+/// modal/file dialog (such as Open/Save panels) in the same coordinate space as <paramref name="Frame"/>,
+/// or <c>null</c> when none is attached.
+/// </summary>
+public sealed record WindowLook(
+    RectD Frame,
+    bool FullScreen = false,
+    bool Minimized = false,
+    SizeD? Sheet = null);
 
 public interface IPhoneDisplays
 {

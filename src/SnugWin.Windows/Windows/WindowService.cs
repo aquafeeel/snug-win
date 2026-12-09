@@ -16,6 +16,8 @@ public sealed class WindowService : IWindowControl
 {
     private const int MoveRetries = 6;
     private const int RetryDelayMs = 120;
+    private const uint ResponsiveProbeTimeoutMs = 250;
+    private const int MaxOwnerChainHops = 8;
     private const string SelfProcessExe = "SnugWin.App.exe";
     private static readonly string[] DefaultExcludedProcesses =
     {
@@ -78,7 +80,15 @@ public sealed class WindowService : IWindowControl
         }
 
         bool fullScreen = !minimized && IsLikelyFullScreen(hwnd, bounds);
-        return Task.FromResult<WindowLook?>(new WindowLook(bounds, fullScreen, minimized));
+        SizeD? sheet = null;
+        if (!minimized)
+        {
+            var attached = InspectAttachedDialogs(hwnd);
+            if (attached.IsUnreadable)
+                return Task.FromResult<WindowLook?>(null);
+            sheet = attached.SheetSize;
+        }
+        return Task.FromResult<WindowLook?>(new WindowLook(bounds, fullScreen, minimized, sheet));
     }
 
     public async Task<RectD?> MoveAsync(WindowKey window, RectD targetFrame)
@@ -106,12 +116,20 @@ public sealed class WindowService : IWindowControl
             if (TryGetVisibleBounds(hwnd, out var got))
             {
                 if (got.Matches(targetFrame, tolerance: 4.0))
+                {
+                    EnsureAttachedDialogsInView(hwnd, got, targetFrame);
                     return got;
+                }
                 if (attempt >= 1 && lastBounds is { } prev && got.Matches(prev, tolerance: 1.5))
+                {
+                    EnsureAttachedDialogsInView(hwnd, got, targetFrame);
                     return got;
+                }
                 lastBounds = got;
             }
         }
+        if (lastBounds is { } finalBounds)
+            EnsureAttachedDialogsInView(hwnd, finalBounds, targetFrame);
         return lastBounds;
     }
 
@@ -489,6 +507,160 @@ public sealed class WindowService : IWindowControl
             Math.Max(0, ext.Top - raw.Top),
             Math.Max(0, raw.Right - ext.Right),
             Math.Max(0, raw.Bottom - ext.Bottom));
+    }
+
+    private static bool IsWindowResponsive(IntPtr hwnd)
+    {
+        if (Win32.IsHungAppWindow(hwnd)) return false;
+        IntPtr sent = Win32.SendMessageTimeoutW(
+            hwnd,
+            Win32.WM_NULL,
+            0,
+            0,
+            Win32.SMTO_ABORTIFHUNG,
+            ResponsiveProbeTimeoutMs,
+            out _);
+        if (sent != IntPtr.Zero) return true;
+        return Marshal.GetLastWin32Error() == Win32.ERROR_ACCESS_DENIED;
+    }
+
+    private static AttachedDialogResult InspectAttachedDialogs(IntPtr hostHwnd)
+    {
+        Win32.GetWindowThreadProcessId(hostHwnd, out int hostPid);
+        var host = new HostWindowSnapshot(
+            Handle: (ulong)hostHwnd,
+            Pid: hostPid,
+            IsEnabled: Win32.IsWindowEnabled(hostHwnd),
+            IsResponsive: IsWindowResponsive(hostHwnd),
+            LastActivePopupHandle: (ulong)Win32.GetLastActivePopup(hostHwnd));
+        if (!host.IsResponsive)
+            return AttachedDialogResult.Unreadable;
+
+        var ownedHandles = new List<IntPtr>();
+        var seenHandles = new HashSet<IntPtr>();
+        Win32.EnumWindows((candHwnd, _) =>
+        {
+            if (candHwnd != hostHwnd && IsOwnedWindowOfHost(candHwnd, hostHwnd) && seenHandles.Add(candHwnd))
+                ownedHandles.Add(candHwnd);
+            return true;
+        }, IntPtr.Zero);
+
+        var lastPopup = (IntPtr)host.LastActivePopupHandle;
+        if (lastPopup != IntPtr.Zero
+            && lastPopup != hostHwnd
+            && Win32.IsWindow(lastPopup)
+            && IsOwnedWindowOfHost(lastPopup, hostHwnd)
+            && seenHandles.Add(lastPopup))
+        {
+            ownedHandles.Add(lastPopup);
+        }
+
+        if (ownedHandles.Count == 0)
+            return AttachedDialogResult.None;
+
+        int selfPid = Environment.ProcessId;
+        var snapshots = new List<OwnedWindowSnapshot>(ownedHandles.Count);
+        foreach (var candHwnd in ownedHandles)
+        {
+            Win32.GetWindowThreadProcessId(candHwnd, out int pid);
+            IntPtr immediateOwner = Win32.GetWindow(candHwnd, Win32.GW_OWNER);
+            string cls = Win32.GetWindowClass(candHwnd);
+            bool isVisible = Win32.IsWindowVisible(candHwnd);
+            bool isIconic = Win32.IsIconic(candHwnd);
+            bool isCloaked = IsCloaked(candHwnd);
+            bool isEnabled = Win32.IsWindowEnabled(candHwnd);
+            bool immediateOwnerDisabled = immediateOwner != IntPtr.Zero && !Win32.IsWindowEnabled(immediateOwner);
+            long style = Win32.GetWindowLongPtrW(candHwnd, Win32.GWL_STYLE);
+            long exStyle = Win32.GetWindowLongPtrW(candHwnd, Win32.GWL_EXSTYLE);
+
+            bool shouldProbe = AttachedDialogDetector.IsDialogCandidate(
+                pid,
+                selfPid,
+                cls,
+                isVisible,
+                isIconic,
+                isCloaked,
+                style,
+                exStyle,
+                ownerDisabled: !host.IsEnabled || immediateOwnerDisabled,
+                isLastActivePopup: host.LastActivePopupHandle != 0 && (ulong)candHwnd == host.LastActivePopupHandle);
+
+            bool isResponsive = true;
+            RectD? bounds = null;
+            bool boundsReadFailed = false;
+            if (shouldProbe)
+            {
+                isResponsive = IsWindowResponsive(candHwnd);
+                if (isResponsive)
+                {
+                    if (TryGetVisibleBounds(candHwnd, out var rect))
+                        bounds = rect;
+                    else
+                        boundsReadFailed = true;
+                }
+            }
+
+            snapshots.Add(new OwnedWindowSnapshot(
+                Handle: (ulong)candHwnd,
+                Pid: pid,
+                OwnerHandle: (ulong)immediateOwner,
+                ClassName: cls,
+                IsVisible: isVisible,
+                IsIconic: isIconic,
+                IsCloaked: isCloaked,
+                IsEnabled: isEnabled,
+                ImmediateOwnerDisabled: immediateOwnerDisabled,
+                Style: style,
+                ExStyle: exStyle,
+                IsResponsive: isResponsive,
+                Bounds: bounds,
+                BoundsReadFailed: boundsReadFailed));
+        }
+
+        return AttachedDialogDetector.Detect(host, snapshots, selfPid);
+    }
+
+    private static bool IsOwnedWindowOfHost(IntPtr hwnd, IntPtr hostHwnd)
+    {
+        IntPtr owner = Win32.GetWindow(hwnd, Win32.GW_OWNER);
+        var visited = new HashSet<IntPtr> { hwnd };
+        for (int hop = 0; hop < MaxOwnerChainHops && owner != IntPtr.Zero; hop++)
+        {
+            if (owner == hostHwnd) return true;
+            if (!visited.Add(owner)) return false;
+            owner = Win32.GetWindow(owner, Win32.GW_OWNER);
+        }
+        return false;
+    }
+
+    private static void EnsureAttachedDialogsInView(IntPtr hostHwnd, RectD hostBounds, RectD targetFrame)
+    {
+        var attached = InspectAttachedDialogs(hostHwnd);
+        if (attached.IsUnreadable || attached.Dialogs.Count == 0) return;
+
+        RectD? workArea = null;
+        IntPtr mon = Win32.MonitorFromWindow(hostHwnd, Win32.MONITOR_DEFAULTTONEAREST);
+        if (mon != IntPtr.Zero)
+        {
+            var mi = new Win32.MONITORINFOEX { cbSize = (uint)Marshal.SizeOf<Win32.MONITORINFOEX>() };
+            if (Win32.GetMonitorInfoW(mon, ref mi))
+                workArea = new RectD(mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Width, mi.rcWork.Height);
+        }
+
+        foreach (var dialog in attached.Dialogs)
+        {
+            if (AttachedDialogDetector.ComputeSafePosition(dialog.Bounds, hostBounds, targetFrame, workArea) is not { } pos)
+                continue;
+
+            var dialogHwnd = (IntPtr)dialog.Handle;
+            var (leftPad, topPad, _, _) = GetShadowMargins(dialogHwnd);
+            int x = (int)Math.Round(pos.X - leftPad);
+            int y = (int)Math.Round(pos.Y - topPad);
+            if (Win32.SetWindowPos(dialogHwnd, IntPtr.Zero, x, y, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE))
+            {
+                Log.Info($"将附属弹窗 {dialog.Handle:X} 移入屏内 ({(int)pos.X},{(int)pos.Y} {(int)dialog.Bounds.Width}x{(int)dialog.Bounds.Height})");
+            }
+        }
     }
 
     private static bool IsLikelyFullScreen(IntPtr hwnd, RectD bounds)

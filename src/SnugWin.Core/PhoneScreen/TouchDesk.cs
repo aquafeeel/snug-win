@@ -63,7 +63,7 @@ internal sealed class TouchDesk : IDeskMode
     }
 
     public int WantedWidth =>
-        _placement is { } p && !_listVisible ? p.Width : _core.CurrentScreenFit.BaseWidth;
+        _placement is { } p && !_listVisible ? p.ScreenWidth : _core.CurrentScreenFit.BaseWidth;
 
     public Task MatchWidthAsync()
     {
@@ -132,7 +132,13 @@ internal sealed class TouchDesk : IDeskMode
             };
         }
 
-        var next = new DeskPlacement(window, record, _core.CurrentScreenFit.BaseWidth, known, asking: !zoom);
+        var next = new DeskPlacement(
+            window,
+            record,
+            _core.CurrentScreenFit.BaseWidth,
+            known,
+            asking: !zoom,
+            sheetWidth: WidthHolding(look.Sheet));
         if (!DeskCore.WriteRecord(next.Record, _ledger))
         {
             _core.SetNotice(new DeskNotice.RecordUnwritable());
@@ -196,7 +202,7 @@ internal sealed class TouchDesk : IDeskMode
 
     public async Task<RectD?> FillAsync(DeskPlacement p, uint id)
     {
-        if (!await _core.SwitchWidthAsync(id, p.Width)) return null;
+        if (!await _core.SwitchWidthAsync(id, p.ScreenWidth)) return null;
         if (_env.Displays.WindowAreaOf(id, withHomeBar: true) is not { } area) return null;
         if (await _env.Windows.MoveAsync(p.Window.Key, area) is not { } got) return null;
 
@@ -220,7 +226,7 @@ internal sealed class TouchDesk : IDeskMode
             return null;
         }
 
-        p.Settled = got;
+        p.Settled = (got, p.ScreenWidth);
         p.Record.Filled = got;
         DeskCore.WriteRecord(p.Record, _ledger);
 
@@ -248,12 +254,18 @@ internal sealed class TouchDesk : IDeskMode
     public async Task RevealAsync()
     {
         if (_core.DisplayId is not { } id || _placement is not { } p) return;
-        if (await _env.Windows.LookAsync(p.Window.Key) is null && await _env.Windows.WithdrawnAsync(p.Window.Key))
+        var look = await _env.Windows.LookAsync(p.Window.Key);
+        if (look is null && await _env.Windows.WithdrawnAsync(p.Window.Key))
         {
             await LostOutsideAsync(p, "被 App 收起来了（点关闭只是收起来），算在外部关闭");
             return;
         }
-        await _core.SwitchWidthAsync(id, p.Width);
+        if (look is not null)
+        {
+            p.SheetWidth = WidthHolding(look.Sheet);
+            SetPlacement(p);
+        }
+        await _core.SwitchWidthAsync(id, p.ScreenWidth);
         await RefillAsync("回到窗口");
         _listVisible = false;
         SyncMode();
@@ -271,9 +283,53 @@ internal sealed class TouchDesk : IDeskMode
         if (_core.DisplayId is not { } id || _placement is not { } p) return;
         var look = await _env.Windows.LookAsync(p.Window.Key);
         if (look is null) return;
-        bool moved = p.Settled is null || !look.Frame.Matches(p.Settled.Value);
-        if (!moved && _env.Displays.WidthOf(id) == p.Width) return;
-        Log.Info($"{reason}，{p.Window.Label} 重新铺满");
+        p.SheetWidth = WidthHolding(look.Sheet);
+        SetPlacement(p);
+        bool moved = p.Settled is null || !look.Frame.Matches(p.Settled.Value.Frame);
+        if (!moved && p.Settled?.Width == p.ScreenWidth && _env.Displays.WidthOf(id) == p.ScreenWidth) return;
+        string what = moved ? $"变成了 {look.Frame.Short}" : $"该用 {p.ScreenWidth} 宽这一档";
+        Log.Info($"{reason}，{p.Window.Label} {what}，重新铺满");
+        await FillAsync(p, id);
+        SetPlacement(p);
+    }
+
+    private double CoordinateScale(uint id, ScreenFit fit, int current)
+    {
+        var from = fit.Size(current);
+        if (from.Width <= 0 || _env.Displays.BoundsOf(id) is not { Width: > 0 } bounds)
+            return 1.0;
+        double scale = bounds.Width / from.Width;
+        return scale > 0 ? scale : 1.0;
+    }
+
+    private int? WidthHolding(SizeD? sheet)
+    {
+        if (sheet is not { } s
+            || _core.DisplayId is not { } id
+            || _env.Displays.WindowAreaOf(id, withHomeBar: true) is not { } area
+            || _env.Displays.WidthOf(id) is not { } current)
+            return null;
+
+        var fit = _core.CurrentScreenFit;
+        double scale = CoordinateScale(id, fit, current);
+        return fit.WidthHolding(s, area.Size, current, scale);
+    }
+
+    private async Task FollowSheetAsync()
+    {
+        if (_core.DisplayId is not { } id || _placement is not { } p) return;
+        var look = await _env.Windows.LookAsync(p.Window.Key);
+        if (look is null || _listVisible || !ReferenceEquals(_placement, p)) return;
+        int was = p.ScreenWidth;
+        p.SheetWidth = WidthHolding(look.Sheet);
+        SetPlacement(p);
+        if (p.ScreenWidth == was) return;
+
+        if (look.Sheet is { } sheet)
+            Log.Info($"{p.Window.Label} 挂着的附属弹窗（{(int)sheet.Width}×{(int)sheet.Height}）要 {p.ScreenWidth} 宽的屏，换档重新铺满");
+        else
+            Log.Info($"{p.Window.Label} 的附属弹窗收起了，换回 {p.ScreenWidth} 宽重新铺满");
+
         await FillAsync(p, id);
         SetPlacement(p);
     }
@@ -282,6 +338,7 @@ internal sealed class TouchDesk : IDeskMode
     {
         if (_core.DisplayId is not { } id || _placement is not { } p) return;
         p.Width = _core.CurrentScreenFit.BaseWidth;
+        p.SheetWidth = _listVisible ? null : WidthHolding((await _env.Windows.LookAsync(p.Window.Key))?.Sheet);
         p.Settled = null;
         if (!_listVisible)
         {
@@ -383,31 +440,34 @@ internal sealed class TouchDesk : IDeskMode
             await LostOutsideAsync(p, "在外部关闭");
             return;
         }
-        if (!_listVisible && !await _env.Windows.IsShownAsync(p.Window.Key))
+        if (_listVisible) return;
+        if (await _env.Windows.IsShownAsync(p.Window.Key))
         {
-            await _env.Timeline.SleepAsync(DeskCore.UnshownConfirm);
-            if (_listVisible || _placement is not { } still || still.Window.Key != p.Window.Key)
-                return;
-            if (!await _env.Windows.ExistsAsync(p.Window.Key))
-            {
-                await LostOutsideAsync(p, "在外部关闭");
-                return;
-            }
-            if (await _env.Windows.IsShownAsync(p.Window.Key))
-            {
-                Log.Info($"屏上的 {p.Window.Label} 一时没显示（进出全屏时会这样），再看已经显示，不回资源库");
-                return;
-            }
-            if (await _env.Windows.WithdrawnAsync(p.Window.Key))
-            {
-                await LostOutsideAsync(p, "被 App 收起来了（点关闭只是收起来），算在外部关闭");
-                return;
-            }
-            Log.Info($"屏上的 {p.Window.Label} 不在屏上了（最小化或 App 被隐藏），回到 App 资源库");
-            _listVisible = true;
-            SyncMode();
-            await MatchWidthAsync();
+            await FollowSheetAsync();
+            return;
         }
+        await _env.Timeline.SleepAsync(DeskCore.UnshownConfirm);
+        if (_listVisible || _placement is not { } still || still.Window.Key != p.Window.Key)
+            return;
+        if (!await _env.Windows.ExistsAsync(p.Window.Key))
+        {
+            await LostOutsideAsync(p, "在外部关闭");
+            return;
+        }
+        if (await _env.Windows.IsShownAsync(p.Window.Key))
+        {
+            Log.Info($"屏上的 {p.Window.Label} 一时没显示（进出全屏时会这样），再看已经显示，不回资源库");
+            return;
+        }
+        if (await _env.Windows.WithdrawnAsync(p.Window.Key))
+        {
+            await LostOutsideAsync(p, "被 App 收起来了（点关闭只是收起来），算在外部关闭");
+            return;
+        }
+        Log.Info($"屏上的 {p.Window.Label} 不在屏上了（最小化或 App 被隐藏），回到 App 资源库");
+        _listVisible = true;
+        SyncMode();
+        await MatchWidthAsync();
     }
 
     private async Task LostOutsideAsync(DeskPlacement p, string how)

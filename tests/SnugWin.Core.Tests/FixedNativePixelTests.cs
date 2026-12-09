@@ -74,6 +74,7 @@ public sealed class FixedNativePixelTests
         Assert.Equal(200, fit.TargetDpiPercent(540));
         Assert.Equal(720, fit.WidthToFit(new SizeD(10, 20), new SizeD(720, 1500), 540));
         Assert.Equal(720, fit.WidthToFit(new SizeD(5000, 7000), new SizeD(720, 1500), 720));
+        Assert.Equal(720, fit.WidthHolding(new SizeD(1300, 600), new SizeD(720, 1500), 720));
         var (w, h, scale) = ScreenFit.ComputePreviewLayout(new SizeD(1280, 680), fit);
         Assert.Equal((720d, 1600d), (w, h));
         Assert.InRange(h * scale, 1, 680 * 0.84 - 48 + 0.01);

@@ -16,16 +16,29 @@ public sealed class DeskPlacement
 {
     public WindowInfo Window { get; }
     public PhoneRecord Record { get; set; }
+    /// <summary>Width step required by the window itself (starts at base width; widens if clamped).</summary>
     public int Width { get; set; }
-    public RectD? Settled { get; set; }
+    /// <summary>Narrowest width step holding the currently attached dialog/sheet, or null when none.</summary>
+    public int? SheetWidth { get; set; }
+    /// <summary>Effective display width step accommodating both the window and its attached dialog.</summary>
+    public int ScreenWidth => Math.Max(Width, SheetWidth ?? Width);
+    /// <summary>Last settled frame together with the screen width step it was filled at.</summary>
+    public (RectD Frame, int Width)? Settled { get; set; }
     public HashSet<WindowKey> Known { get; }
     public bool Asking { get; }
 
-    public DeskPlacement(WindowInfo window, PhoneRecord record, int width, HashSet<WindowKey> known, bool asking)
+    public DeskPlacement(
+        WindowInfo window,
+        PhoneRecord record,
+        int width,
+        HashSet<WindowKey> known,
+        bool asking,
+        int? sheetWidth = null)
     {
         Window = window;
         Record = record;
         Width = width;
+        SheetWidth = sheetWidth;
         Known = known;
         Asking = asking;
     }

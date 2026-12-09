@@ -60,6 +60,57 @@ public sealed class ScreenFitTests
     }
 
     [Fact]
+    public void WidthHolding_SelectsNarrowestStepAccountingForFixedMargins()
+    {
+        var panel = new SizeD(882, 448);
+        Assert.Equal(890, _fit.WidthHolding(panel, BaseArea, 540));
+        // Smaller attached modal: narrowest step
+        Assert.Equal(540, _fit.WidthHolding(new SizeD(420, 160), BaseArea, 540));
+        // Height overflows base area: at width 600, usable height is 1056 - 25 - 31 = 1000 (proportional WidthToFit would pick 610)
+        Assert.Equal(600, _fit.WidthHolding(new SizeD(540, 1000), BaseArea, 540));
+        // Wider than widest step: clamps to widest step
+        Assert.Equal(1080, _fit.WidthHolding(new SizeD(1300, 600), BaseArea, 540));
+    }
+
+    [Fact]
+    public void WidthHolding_IsIndependentOfCurrentStep()
+    {
+        SizeD AreaAt(int width)
+        {
+            var screen = _fit.Size(width);
+            return new SizeD(screen.Width, screen.Height - 25 - ScreenFit.HomeBarHeight(screen));
+        }
+
+        foreach (int current in new[] { 540, 700, 890, 1080 })
+        {
+            Assert.Equal(890, _fit.WidthHolding(new SizeD(882, 448), AreaAt(current), current));
+            Assert.Equal(540, _fit.WidthHolding(new SizeD(420, 160), AreaAt(current), current));
+            Assert.Equal(600, _fit.WidthHolding(new SizeD(540, 1000), AreaAt(current), current));
+        }
+    }
+
+    [Fact]
+    public void WidthHolding_WithWindowsPixelScale_IsIndependentOfCurrentStep()
+    {
+        const double scale = 2.0;
+        const double taskbarMarginPx = 80.0;
+
+        SizeD PixelAreaAt(int width)
+        {
+            var screen = _fit.Size(width);
+            double barPx = Math.Round(ScreenFit.HomeBarHeight(screen) * scale);
+            return new SizeD(screen.Width * scale, screen.Height * scale - taskbarMarginPx - barPx);
+        }
+
+        foreach (int current in new[] { 540, 700, 890, 1080 })
+        {
+            Assert.Equal(890, _fit.WidthHolding(new SizeD(1764, 896), PixelAreaAt(current), current, scale));
+            Assert.Equal(540, _fit.WidthHolding(new SizeD(840, 320), PixelAreaAt(current), current, scale));
+            Assert.Equal(590, _fit.WidthHolding(new SizeD(1080, 1920), PixelAreaAt(current), current, scale));
+        }
+    }
+
+    [Fact]
     public void Scale_And_HomeBarHeight_MatchSpec()
     {
         Assert.Equal(1.0, ScreenFit.Scale(540));

@@ -267,6 +267,37 @@ public sealed record ScreenFit : IEquatable<ScreenFit>
         return Widths[^1];
     }
 
+    /// <summary>
+    /// Returns the narrowest registered width step that can hold <paramref name="content"/>
+    /// (e.g. an attached Open/Save dialog), falling back to the widest step if none fits.
+    /// <paramref name="area"/> is the usable window area (with home bar reserved) measured at
+    /// <paramref name="currentWidth"/>; fixed chrome margins (menu bar / taskbar) do not scale
+    /// with step width while the home bar scales per step. The result depends only on
+    /// <paramref name="content"/> and the fixed margins—independent of <paramref name="currentWidth"/>—
+    /// so shrinking or dismissing a dialog returns cleanly without oscillating between steps.
+    /// </summary>
+    public int WidthHolding(SizeD content, SizeD area, int currentWidth, double scale = 1.0)
+    {
+        if (_nativePixels.HasValue) return BaseWidth;
+        if (scale <= 0) scale = 1.0;
+
+        var from = Size(currentWidth);
+        var fixedMargin = new SizeD(
+            from.Width * scale - area.Width,
+            from.Height * scale - Math.Round(HomeBarHeight(from) * scale) - area.Height);
+
+        foreach (int w in Widths)
+        {
+            var screen = Size(w);
+            if (content.Width <= screen.Width * scale - fixedMargin.Width
+                && content.Height <= screen.Height * scale - Math.Round(HomeBarHeight(screen) * scale) - fixedMargin.Height)
+            {
+                return w;
+            }
+        }
+        return Widths[^1];
+    }
+
     public static double Scale(double screenWidth) => screenWidth / DesignWidth;
 
     public static double Scale(SizeD screen) => Math.Min(screen.Width, screen.Height) / DesignWidth;
