@@ -44,6 +44,15 @@ internal sealed class DpiScaleRange
         return index >= 0 && index <= _maximumIndex ? Levels[(int)index] : null;
     }
 
+    // NOTE: Windows 11 在虚拟屏切换分辨率或恢复注册表缓存后，可能合法返回 curScaleRel > maxScaleRel
+    // （例如 min=-6, cur=3, max=2 或 min=-1, cur=3, max=2）。读取当前缩放时不能直接判空，
+    // 否则会导致 ReadDpiScale 返回 null，进而让 SnugWin 无法识别自身创建的虚拟屏并陷入重试循环。
+    public int? CurrentPercentAt(int relative)
+    {
+        long index = (long)relative - _minimumRelative;
+        return index >= 0 && index < Levels.Length ? Levels[(int)index] : null;
+    }
+
     public int? RelativeFor(int percent)
     {
         int index = Array.IndexOf(Levels, percent);
@@ -90,7 +99,8 @@ public static unsafe class DisplayConfigService
             AdapterHardwareId = adapter.Id,
             DpiRange = dpi?.Range,
             HasDedicatedTarget = dedicated && mode is not null,
-            Cherry = dpi.HasValue && adapter.Id.Equals(CherryMonitorIdentity.AdapterHardwareId, StringComparison.OrdinalIgnoreCase)
+            // NOTE: 虚拟屏归属识别不应依赖 dpi.HasValue，避免系统上报异常 DPI 档位时丢失对自身虚拟屏的追踪与清理能力
+            Cherry = dedicated && adapter.Id.Equals(CherryMonitorIdentity.AdapterHardwareId, StringComparison.OrdinalIgnoreCase)
                 ? CherryMonitorIdentity.FromInterface(source.TargetPath) : null
         };
     }
@@ -148,7 +158,9 @@ public static unsafe class DisplayConfigService
         var pkt = DpiQuery(adapterLuid, sourceId);
         if (Win32.DisplayConfigGetDeviceInfo(ref pkt) != 0) return null;
         var range = DpiScaleRange.FromRelative(pkt.minScaleRel, pkt.maxScaleRel);
-        return range?.PercentAt(pkt.curScaleRel) is { } current ? (range, current) : null;
+        if (range is null) return null;
+        var current = range.PercentAt(pkt.curScaleRel) ?? range.CurrentPercentAt(pkt.curScaleRel);
+        return current is { } value ? (range, value) : null;
     }
 
     public static bool SetDpiScalePercent(AdapterLuid adapterLuid, uint sourceId, int targetPercent)
