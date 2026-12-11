@@ -9,7 +9,7 @@ Known limitations and practical workarounds for SnugWin on Windows 10/11, groupe
 | Limitation | Details |
 | :--- | :--- |
 | Virtual display pipe & elevation required | Depends on the `virtual-display-rs` named pipe (`\\.\pipe\virtualdisplaydriver`, installable in-app under Settings). Uses an elevated `requireAdministrator` manifest for UIPI window control, CCD display changes, and injected touch interception; silent autostart uses Task Scheduler rather than `HKCU\Run` |
-| Unofficial companion | Unaffiliated with NetEase UU Remote, CrossDesk, AskLink, RustDesk, or their developers; upstream updates to remote clients may alter detection or input behavior |
+| Unofficial companion | Unaffiliated with NetEase UU Remote, CrossDesk, AskLink, RustDesk, ToDesk, or their developers; upstream updates to remote clients may alter detection or input behavior |
 | No automatic device rotation | When switching between portrait and landscape, add one virtual screen per orientation under Settings → Multi-Screen and switch displays in your remote client |
 | Each screen fits one remote app | Proportions follow the app chosen in 「适配远控」 (Fit remote) in screen details or Screen Settings; connecting with another remote leaves black bars—add a separate screen per app if you switch frequently |
 | Phones taller than 2:1 keep thin bars in portrait | Portrait proportions are capped at 2:1; the excess renders as thin bars at the top and bottom |
@@ -52,4 +52,13 @@ Known limitations and practical workarounds for SnugWin on Windows 10/11, groupe
 | Touch mode required | Select **Touch mode** via the hand icon in the remote toolbar; in Mouse mode, double-tap then drag turns into scrolling because SnugWin cannot inspect the client's selected mode |
 | Drag text selection unavailable | After holding ~0.5s, the RustDesk mobile client treats it as a long-press right-click and stops sending drag motion; double-tap to select a word, use Copy / Select All from the context menu, use `Shift + Arrow` keys, or temporarily disable touch gestures |
 | Slight initial jump on swipe start | RustDesk emits swipe motion only after the finger travels a short distance and catches up at once |
-| Windows 1.5.3+ IPC peer-exe validation fallback | RustDesk 1.5.3 enforces `rustdesk.exe` client verification on Windows main named pipe `\\.\pipe\RustDesk\query`; SnugWin never spoofs process identity or bypasses verification—after one rejected probe per host PID generation it suppresses repeated probes, reads session stream events from `RustDesk_rCURRENT.log`, and maps `\\.\DISPLAY*` monitors + bounds to active screens |
+| RustDesk 1.5.4+ / 1.5.5 log-merge detection | From 1.5.4 onward, RustDesk enforces strict peer-executable checks on `\\.\pipe\RustDesk\query` and rejects external processes. SnugWin never spoofs process identity—local IPC probing is removed in favor of full-file chronological log merging across user and service `RustDesk_rCURRENT.log` streams (covering both `1.5.3` and `1.5.4+/1.5.5` with `\\.\DISPLAY*` screen mapping). Unreadable or unwritable log directories are reported explicitly instead of guessing presence |
+
+## ToDesk
+
+| Limitation | Details |
+| :--- | :--- |
+| Connections start on the main display | Switch displays under 「屏幕」 (Screen) in the toolbar and pick the last entry (menu shows numbers only); enabling Set as Main Display lands directly on that screen |
+| No one-finger drag sent to the host | ToDesk mobile handles a one-finger swipe locally to pan its view in default Touch mode, so Windows receives no events and SnugWin has nothing to convert. Scroll by holding ~0.5s then dragging (inertial scrolling works identically); drag-selecting text is unavailable |
+| Long-press is not a right-click | On iPhone a long-press sends nothing; on Android it is a click. Tap with two fingers to right-click |
+| Windows runtime details pending verification | Windows ToDesk 5.x is detected via `--isVideoSession=true` on `ToDesk.exe` (and legacy `ToDesk_Session`) with direct touch passthrough; `vhid`/`LLMHF_INJECTED` flags and session lifecycle on Windows hardware require live validation |

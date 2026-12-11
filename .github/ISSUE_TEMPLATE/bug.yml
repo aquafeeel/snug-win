@@ -30,6 +30,7 @@ body:
         - CrossDesk
         - 连连控
         - RustDesk（自建服务器）
+        - ToDesk
         - 其他，或与远控无关 / Other
     validations:
       required: true

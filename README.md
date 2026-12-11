@@ -10,7 +10,9 @@
 
 远程 Windows 的显示与操作增强<br>每台设备专属屏幕 · 触摸与桌面两种模式 · App 资源库 · 应用内自动更新
 
-<p>已支持的远控<br><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU远程</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a>&emsp;&emsp;<a href="https://www.asklink.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="40" align="absmiddle" alt=""> <b>连连控</b></a>&emsp;&emsp;<a href="https://github.com/rustdesk/rustdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-rustdesk.a7c33629.png" width="40" align="absmiddle" alt=""> <b>RustDesk</b></a> <sub>自建服务器</sub></p>
+<p>已支持的远控</p>
+<p><a href="https://uuyc.163.com/"><img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="40" align="absmiddle" alt=""> <b>UU远程</b></a>&emsp;&emsp;<a href="https://github.com/kunkundi/crossdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="40" align="absmiddle" alt=""> <b>CrossDesk</b></a>&emsp;&emsp;<a href="https://www.asklink.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="40" align="absmiddle" alt=""> <b>连连控</b></a></p>
+<p><a href="https://github.com/rustdesk/rustdesk"><img src="https://dl.zephyrxiang.com/snug/media/remote-rustdesk.a7c33629.png" width="40" align="absmiddle" alt=""> <b>RustDesk</b></a> <sub>自建服务器</sub>&emsp;&emsp;<a href="https://www.todesk.com"><img src="https://dl.zephyrxiang.com/snug/media/remote-todesk.266ebfad.png" width="40" align="absmiddle" alt=""> <b>ToDesk</b></a>&emsp;&emsp;<a href="https://github.com/skyvense/snug-sunlogin"><img src="https://dl.zephyrxiang.com/snug/media/remote-sunlogin.2d91a469.png" width="40" align="absmiddle" alt=""> <b>向日葵</b></a> <sub>官方移植</sub></p>
 
 [![最新版本](https://img.shields.io/github/v/release/nicocart/snug-win?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=blue)](https://github.com/nicocart/snug-win/releases/latest) [![CI](https://github.com/nicocart/snug-win/actions/workflows/ci.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/ci.yml) [![Release](https://github.com/nicocart/snug-win/actions/workflows/release.yml/badge.svg)](https://github.com/nicocart/snug-win/actions/workflows/release.yml) ![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6) ![.NET 10 LTS](https://img.shields.io/badge/.NET-10%20LTS-512BD4) [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-green)](LICENSE)
 
@@ -27,6 +29,8 @@
 
 | 日期 | 公告 |
 | :--- | :--- |
+| **2026‑12‑10** | 🔧 **RustDesk 1.5.4+ 兼容（#90）**：1.5.4 起 RustDesk 在 Windows 与 macOS 上均强化了本机 IPC 进程校验，外部程序无法再探查询接口。SnugWin 同步移除本机 IPC 探测，改为从头全量跟读并按时间归并用户与服务目录下的 `RustDesk_rCURRENT.log` 判在场，同时兼容 1.5.3 与 1.5.4+/1.5.5，日志目录不可读或写不进时明确上报原因。致谢 xiaoyouxy（#90）。 |
+| **2026‑12‑09** | 🆕 **新增 ToDesk**：新增对国内常用远控 [ToDesk](https://www.todesk.com) 的支持（上游已实测 iPhone 与安卓端，Windows 端通过 `--isVideoSession=true` 会话进程与 `ToDesk_Session` 检测连接）。连接后自动建屏、使用 App 资源库，屏幕详情中「适配远控」选 **ToDesk** 即可；手机端单指滑动用于本地平移画面，滚动请**长按约半秒再拖动**，右键用**双指轻点**，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条)与[快速上手](#-快速上手)。 |
 | **2026‑12‑05** | ✨ **适配远控 · CrossDesk 1.7.8**：手机、平板屏新增「适配远控」，比例按所选远控的画面区域计算（在设置「屏幕详情」或屏上「屏幕设置」更换，即时生效），用 CrossDesk、连连控、RustDesk 连接时竖屏不再上下留大片黑边，黑边最少，参见[添加屏幕](#添加屏幕)；同时适配 CrossDesk 1.7.8 每次连接认屏（无人连着时新建屏幕自动登记、无需重启 CrossDesk；`< 1.7.8` 旧版在自检标明并保留 Windows 空闲自动静默重启兼容），安卓端支持原生手势。CrossDesk 建议更新至 1.7.8 及以上。 |
 | **2026‑12‑04** | 📌 **App 资源库最近使用排序与置顶**：系统级前台激活监听让「运行中」按最近使用排序（同 `Alt+Tab`），列表展开期间保持不跳动；触摸模式支持卡片「置顶 / 已置顶」按钮，桌面模式支持行与图标右键置顶且共用配置，参见[触摸模式](#-触摸模式)与[桌面模式](#-桌面模式去黑边字更大)。 |
 | **2026‑12‑03** | 🆕 **新增 RustDesk（仅自建服务器）**：开源远控 [RustDesk](https://github.com/rustdesk/rustdesk) 现已支持，**须使用自建 ID / 中继服务器**。此前未计划接入，因官方公共服务器位于海外、国内直连延迟高；此次社区 PR（#80，wenghaoping）带来适配且完成自建端全流程实测，Windows 端结合 `RustDesk_rCURRENT.log` 回退判在场、`\\.\DISPLAY*` 映射与防循环注入完成适配。手机端须选「触屏模式」，拖选文字不可用，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条)；搭建与实测参见[上游自建服务器说明](https://github.com/zephyr4123/snug/blob/main/docs/remotes/rustdesk/self-hosted.md)。 |
@@ -35,9 +39,9 @@
 | **2026‑11‑26** | ℹ️ **关于向日葵**：上游社区另有向日葵官方适配的 [Snug · 向日葵版](https://github.com/skyvense/snug-sunlogin)（独立维护、含 Windows 端）；向日葵用户请至该仓库获取支持。 |
 | **2026‑11‑23** | 🆕 **新增 CrossDesk**：已支持免费、开源的远控软件 [CrossDesk](https://github.com/kunkundi/crossdesk)，支持持久宿主日志识别、`CSDM` 隐私触控直通与空闲无感重启；首次使用参见[快速上手](#-快速上手)。 |
 | **2026‑11‑18** | 💎 **致 UU远程 VIP 用户**：UU远程自 2026 年 12 月 1 日起将多屏、虚拟屏等功能纳入 VIP。SnugWin 基于虚拟屏架构，若你恰为 UU远程 VIP 用户，欢迎一试；若需免费方案，可搭配 CrossDesk、连连控或 RustDesk（自建服务器）。 |
-| **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控、RustDesk 均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
+| **2026‑11‑18** | 🤝 **立场**：SnugWin 为独立社区项目，与 UU远程、CrossDesk、连连控、RustDesk、ToDesk 均无商业关联。是否开通会员请依自身需求决定，不必为 SnugWin 专门开通。对接部分为可替换的适配层，欢迎提 PR 接入其他远控或 fork 自行适配，详见[开发](#-开发)。 |
 
-> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.15.2`）的产品体验、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）** 原生打造。
+> 1:1 承接并跟随上游 macOS 原版 [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License，`v2.16.1`）的产品体验、按远控画面区域适配（「适配远控」）、触摸模式打开/存储等附属弹窗自动换档、CrossDesk 1.7.8 每次连接认屏与安卓原生手势、RustDesk 1.5.4+ 日志判在场、触摸 / 桌面双模式架构、双档字号调节、App 资源库最近使用排序与置顶、多屏相对位置善后还原及交互状态机，专为 **Windows 10 / 11 + 网易 UU远程 / CrossDesk / 连连控（AskLink）/ RustDesk（自建服务器）/ ToDesk** 原生打造。
 
 ---
 
@@ -57,7 +61,7 @@
 | `virtual-display-driver-0.3.1-x64.zip` | 独立驱动包（备用） | 单独提供的虚拟显示器驱动 + `install-driver.cmd`（`setup.exe` 与便携版均已内置） |
 | `checksums.txt` | 安全校验 | 所有发布资产的 SHA-256 校验和 |
 
-> SnugWin 仅需安装于被控 Windows 电脑；控制端（iPhone、安卓手机、平板或另一台电脑）只需安装 UU远程、CrossDesk、连连控或 RustDesk（自建服务器），无需额外安装任何 App。
+> SnugWin 仅需安装于被控 Windows 电脑；控制端（iPhone、安卓手机、平板或另一台电脑）只需安装 UU远程、CrossDesk、连连控、RustDesk（自建服务器）或 ToDesk，无需额外安装任何 App。
 
 ---
 
@@ -65,16 +69,16 @@
 
 按所用远控操作；首次设置后，日常直接连接即可。
 
-| 步骤 | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU远程（GameViewer） | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk | <img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="20" align="absmiddle" alt=""> 连连控（AskLink） | <img src="https://dl.zephyrxiang.com/snug/media/remote-rustdesk.a7c33629.png" width="20" align="absmiddle" alt=""> RustDesk（自建服务器） |
-| :--- | :--- | :--- | :--- | :--- |
-| **1. 远控** | Windows 与手机均安装 [UU远程](https://uuyc.163.com/) | Windows 与手机均安装 [CrossDesk](https://github.com/kunkundi/crossdesk)（Windows 端建议 1.7.8 及以上） | Windows 与手机均安装 [连连控](https://www.asklink.com) | Windows 与手机均安装 [RustDesk](https://github.com/rustdesk/rustdesk)，并填入自建 ID 服务器与 Key（参见[自建服务器](https://github.com/zephyr4123/snug/blob/main/docs/remotes/rustdesk/self-hosted.md)） |
-| **2. 启动与驱动** | 安装并运行 SnugWin（首次若提示缺驱动，点击顶部「立即一键安装驱动」） | 同左 | 同左 | 同左 |
-| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，1.7.8+ 无需重启即自动登记；屏幕详情中 **「适配远控」** 选 CrossDesk（若仍用 `< 1.7.8` 旧版，可开启空闲自动静默重启或点「一键重启远控」） | 建议在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，屏幕随即上线；**「适配远控」** 选连连控 | 无需操作，连接后自动建立虚拟屏；屏幕详情中 **「适配远控」** 选 RustDesk |
-| **4. 手机模式** | 开箱即用，无需切换 | 在悬浮菜单中点 **「相对鼠标」** 切换为 **「绝对鼠标」**（支持 `CSDM` 隐私触控直通）；每次连接后点 **「收起鼠标」** | 每次连接后，在控制面板将输入模式选为 **「触控」**（默认为「光标」） | 在远程画面工具栏的手形图标中选 **「触屏模式」**（默认为「鼠标模式」），选定后记住 |
-| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 | 连接 Windows，在控制面板切换显示器，选末尾一项 | 连接 Windows，在显示器菜单切换，选末尾一项（菜单仅显示序号） |
-| **6. 使用与退出** | 屏幕显示 App 资源库，点击 App 或窗口即铺满全屏；右上角进入「屏幕设置」 | 同左；安卓端拖选文字不可用，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) | 同左；滚动为按住约半秒再拖，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) | 同左；拖选文字不可用，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) |
+| 步骤 | <img src="https://dl.zephyrxiang.com/snug/media/remote-uu.7b92201d.png" width="20" align="absmiddle" alt=""> UU远程（GameViewer） | <img src="https://dl.zephyrxiang.com/snug/media/remote-crossdesk.0ffdb226.png" width="20" align="absmiddle" alt=""> CrossDesk | <img src="https://dl.zephyrxiang.com/snug/media/remote-asklink.3cf3e6ce.png" width="20" align="absmiddle" alt=""> 连连控（AskLink） | <img src="https://dl.zephyrxiang.com/snug/media/remote-rustdesk.a7c33629.png" width="20" align="absmiddle" alt=""> RustDesk（自建服务器） | <img src="https://dl.zephyrxiang.com/snug/media/remote-todesk.266ebfad.png" width="20" align="absmiddle" alt=""> ToDesk |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1. 远控** | Windows 与手机均安装 [UU远程](https://uuyc.163.com/) | Windows 与手机均安装 [CrossDesk](https://github.com/kunkundi/crossdesk)（Windows 端建议 1.7.8 及以上） | Windows 与手机均安装 [连连控](https://www.asklink.com) | Windows 与手机均安装 [RustDesk](https://github.com/rustdesk/rustdesk)，并填入自建 ID 服务器与 Key（参见[自建服务器](https://github.com/zephyr4123/snug/blob/main/docs/remotes/rustdesk/self-hosted.md)） | Windows 与手机均安装 [ToDesk](https://www.todesk.com) |
+| **2. 启动与驱动** | 安装并运行 SnugWin（首次若提示缺驱动，点击顶部「立即一键安装驱动」） | 同左 | 同左 | 同左 | 同左 |
+| **3. 准备屏幕** | 无需操作，连接后自动建立虚拟屏 | 在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，1.7.8+ 无需重启即自动登记；屏幕详情中 **「适配远控」** 选 CrossDesk（若仍用 `< 1.7.8` 旧版，可开启空闲自动静默重启或点「一键重启远控」） | 建议在 **设置 → 多屏管理** 开启 **「提前准备虚拟屏」**，屏幕随即上线；**「适配远控」** 选连连控 | 无需操作，连接后自动建立虚拟屏；屏幕详情中 **「适配远控」** 选 RustDesk | 无需操作，连接后自动建立虚拟屏；屏幕详情中 **「适配远控」** 选 ToDesk |
+| **4. 手机模式** | 开箱即用，无需切换 | 在悬浮菜单中点 **「相对鼠标」** 切换为 **「绝对鼠标」**（支持 `CSDM` 隐私触控直通）；每次连接后点 **「收起鼠标」** | 每次连接后，在控制面板将输入模式选为 **「触控」**（默认为「光标」） | 在远程画面工具栏的手形图标中选 **「触屏模式」**（默认为「鼠标模式」），选定后记住 | 默认即为 **「触摸」** 模式，无需切换 |
+| **5. 连接切屏** | 连接 Windows，在屏幕列表中选择「Snug 手机屏」 | 连接 Windows，在悬浮菜单「显示器」中选择「Snug 手机屏」 | 连接 Windows，在控制面板切换显示器，选末尾一项 | 连接 Windows，在显示器菜单切换，选末尾一项（菜单仅显示序号） | 连接 Windows（「进入桌面」），在工具栏 **「屏幕」** 中切换显示器，选末尾一项（菜单仅显示序号） |
+| **6. 使用与退出** | 屏幕显示 App 资源库，点击 App 或窗口即铺满全屏；右上角进入「屏幕设置」 | 同左；安卓端拖选文字不可用，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) | 同左；滚动为按住约半秒再拖，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) | 同左；拖选文字不可用，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) | 同左；滚动为按住约半秒再拖，右键用双指轻点，参见[原生手势与悬浮操作条](#原生手势与悬浮操作条) |
 
-- **平板、电脑或横屏手机**：先在 **设置 → 多屏管理** 添加对应屏幕，连接后在远控中选择该屏；用 CrossDesk、连连控、RustDesk 时，在屏幕详情或屏上「屏幕设置」中把 **「适配远控」** 改成所用那家（即时生效）
+- **平板、电脑或横屏手机**：先在 **设置 → 多屏管理** 添加对应屏幕，连接后在远控中选择该屏；用 CrossDesk、连连控、RustDesk、ToDesk 时，在屏幕详情或屏上「屏幕设置」中把 **「适配远控」** 改成所用那家（即时生效）
 - **键盘、鼠标操作**：可将任意屏幕切换为**桌面模式**，参见[两种模式](#-两种模式)
 - **画质建议**：远控端画质建议调至最高；平板上仍偏软时可将分辨率调至「最清晰」
 - **CrossDesk、连连控**：重连时机与旧版（`< 1.7.8`）兼容说明详见[已知限制](docs/limitations.md)
@@ -118,7 +122,7 @@
 
 ### 设为常驻屏（主屏）
 
-可选，默认不启用。开启后所选虚拟屏在未连入远程时即保持在线，并可用作 UU远程、连连控、RustDesk 每次连接直接进入的主屏入口；断开远程时屏上窗口与各显示器相对位置自动恢复保留。随时可在设置中取消或在触摸屏「屏幕设置 → 取消主屏」一键关闭。
+可选，默认不启用。开启后所选虚拟屏在未连入远程时即保持在线，并可用作 UU远程、连连控、RustDesk、ToDesk 每次连接直接进入的主屏入口；断开远程时屏上窗口与各显示器相对位置自动恢复保留。随时可在设置中取消或在触摸屏「屏幕设置 → 取消主屏」一键关闭。
 
 ---
 
@@ -159,13 +163,13 @@
 
 ### 原生手势与悬浮操作条
 
-| 触屏手势 | UU远程 原版 | SnugWin · UU远程、CrossDesk | SnugWin · 连连控 | SnugWin · RustDesk |
-| :--- | :--- | :--- | :--- | :--- |
-| **单指滑动** | 鼠标拖拽（易误选文本） | 平滑页面滚动 + 60fps 惯性 | 本地平移画面（请用下方长按再拖滚动） | 平滑页面滚动 + 60fps 惯性 |
-| **长按约 0.5 秒后拖动** | 鼠标拖拽 | 划选文本（CrossDesk 安卓端不可用）；松手弹出复制 / 粘贴 / 删除操作条 | 平滑页面滚动 + 60fps 惯性 | 不可用：RustDesk 长按即发右键，之后的拖动不发送 |
-| **原地长按约 1 秒松开** | 普通左键 | 弹出右键菜单（CrossDesk 安卓端按住约 0.4 秒即弹出） | 弹出右键菜单 | 弹出右键菜单（按住约半秒即弹出） |
+| 触屏手势 | UU远程 原版 | SnugWin · UU远程、CrossDesk | SnugWin · 连连控 | SnugWin · RustDesk | SnugWin · ToDesk |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **单指滑动** | 鼠标拖拽（易误选文本） | 平滑页面滚动 + 60fps 惯性 | 本地平移画面（请用下方长按再拖滚动） | 平滑页面滚动 + 60fps 惯性 | 本地平移画面（请用下方长按再拖滚动） |
+| **长按约 0.5 秒后拖动** | 鼠标拖拽 | 划选文本（CrossDesk 安卓端不可用）；松手弹出复制 / 粘贴 / 删除操作条 | 平滑页面滚动 + 60fps 惯性 | 不可用：RustDesk 长按即发右键，之后的拖动不发送 | 平滑页面滚动 + 60fps 惯性 |
+| **原地长按约 1 秒松开** | 普通左键 | 弹出右键菜单（CrossDesk 安卓端按住约 0.4 秒即弹出） | 弹出右键菜单 | 弹出右键菜单（按住约半秒即弹出） | 不可用：iPhone 不发送，安卓为单击（右键请用双指轻点） |
 
-> 手机端须选：CrossDesk「绝对鼠标」并收起虚拟鼠标，连连控「触控」，RustDesk「触屏模式」；详见[快速上手](#-快速上手)。CrossDesk 安卓端长按即发右键（约 0.4 秒，随系统的长按时限），之后的拖动不发送。
+> 手机端须选：CrossDesk「绝对鼠标」并收起虚拟鼠标，连连控「触控」，RustDesk「触屏模式」，ToDesk 保持默认「触摸」模式即可；详见[快速上手](#-快速上手)。CrossDesk 安卓端长按即发右键（约 0.4 秒，随系统的长按时限），之后的拖动不发送；ToDesk 右键请用双指轻点。
 
 ### 双档字号放大
 
@@ -225,14 +229,14 @@
 
 ## 🚧 已知限制
 
-完整通用及 UU远程、CrossDesk、连连控、RustDesk 限制列表请参见：[docs/limitations.md](docs/limitations.md)
+完整通用及 UU远程、CrossDesk、连连控、RustDesk、ToDesk 限制列表请参见：[docs/limitations.md](docs/limitations.md)
 
 ---
 
 ## 🔧 开发
 
 * **技术栈**：C# / `.NET 10 LTS` / WPF (`PerMonitorV2`) + `Win32 / UIAutomation / CCD / WH_MOUSE_LL` + `Inno Setup 6`
-* **三层架构**：`SnugWin.Core`（核心状态机、`DeskCore` / `TouchDesk` / `DesktopDesk`、`ScreenSet`、模式与双档缩放配置）→ `SnugWin.Windows`（IDdCx 虚拟屏、CCD 位置还原、搬窗、输入钩子、UU / CrossDesk / 连连控 / RustDesk 传感、自启与热更）→ `SnugWin.App`（浅/暗自适应 WPF 界面）
+* **三层架构**：`SnugWin.Core`（核心状态机、`DeskCore` / `TouchDesk` / `DesktopDesk`、`ScreenSet`、模式与双档缩放配置）→ `SnugWin.Windows`（IDdCx 虚拟屏、CCD 位置还原、搬窗、输入钩子、UU / CrossDesk / 连连控 / RustDesk / ToDesk 传感、自启与热更）→ `SnugWin.App`（浅/暗自适应 WPF 界面）
 
 ```powershell
 # 构建（零警告门禁）并运行全部单元测试
@@ -260,7 +264,7 @@ dotnet publish src\SnugWin.App\SnugWin.App.csproj -c Release -r win-x64 --self-c
 
 同样感谢以下项目与贡献者：
 
-* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供产品设计、状态机模型、触摸/桌面双模式架构、双档字号逻辑、多远控适配（含 Nexmoe、李小双、11ze、rangerTao、wenghaoping（#80，RustDesk 初版适配）等上游社区改进，及 mingtian886（#75、#62、#68、#89）、willimxp（#69）等问题反馈）与本页素材；
+* [**zephyr4123/snug**](https://github.com/zephyr4123/snug)（MIT License）：AoyamaShou 与 zephyr4123，提供产品设计、状态机模型、触摸/桌面双模式架构、双档字号逻辑、多远控适配（含 Nexmoe、李小双、11ze、rangerTao、wenghaoping（#80，RustDesk 初版适配）等上游社区改进，及 mingtian886（#75、#62、#68、#89）、willimxp（#69）、xiaoyouxy（#90，RustDesk 1.5.4+ 日志判在场）等问题反馈）与本页素材；
 * [**CrossDesk**](https://github.com/kunkundi/crossdesk)（GPL-3.0）：kunkundi，免费开源跨平台远控软件；SnugWin 仅按公开可观测行为对接，不含其源码；
 * [**RustDesk**](https://github.com/rustdesk/rustdesk)（AGPL-3.0）：开源远控软件；SnugWin 仅按公开可观测行为与本机接口对接，不含其源码；
 * [**MolotovCherry/virtual-display-rs**](https://github.com/MolotovCherry/virtual-display-rs)（MIT License）：Windows IddCx 虚拟显示器驱动与命名管道服务；
