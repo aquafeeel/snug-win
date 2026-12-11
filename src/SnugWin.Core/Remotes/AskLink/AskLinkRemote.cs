@@ -20,7 +20,7 @@ public static class AskLinkRemote
         "AskLinkDaemon.exe"
     ];
 
-    public static readonly CaptureSource Capture = new(MainProcess, CaptureAudio.WithPicture);
+    public static readonly CaptureSource Capture = new(MainProcess, CaptureAudio.NoSeparateStream);
 
     /// <summary>
     /// AskLink viewport (full screen in both orientations; client hides status and navigation bars in-session).

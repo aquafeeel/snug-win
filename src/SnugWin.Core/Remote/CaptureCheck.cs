@@ -34,6 +34,8 @@ public sealed class CaptureCheckScope
             ? $"{source.ProcessName} {RemoteCheck.FormatClock(r)} 启动以来"
             : $"最近 {hours} 小时";
 
+        // When process is null (e.g., remotes spawning a fresh capture process per connection),
+        // evaluate all capture records within the lookback window.
         Capture = capture is null
             ? null
             : process is { } p
@@ -46,14 +48,52 @@ public sealed class CaptureCheckScope
 }
 
 /// <summary>
-/// Shared compatibility self-check items for capture-stream-based remotes (UU / AskLink).
+/// Role of capture logs in a remote adapter, governing failure impact wording.
+/// Ported from upstream <c>CaptureCheck.Role</c>.
+/// </summary>
+public abstract record CaptureCheckRole
+{
+    public sealed record Presence(string Fallback) : CaptureCheckRole;
+    public sealed record StreamedDisplayOnly : CaptureCheckRole;
+
+    public string Loss => this switch
+    {
+        Presence p => $"连接检测只剩{p.Fallback}，推的屏也认不出",
+        StreamedDisplayOnly => "认不出推的屏，资源库刷新、面板与主屏判断会出错；连接检测不靠推流，不受影响",
+        _ => string.Empty
+    };
+}
+
+/// <summary>
+/// Shared compatibility self-check items for capture-stream-based remotes (UU / AskLink / ToDesk).
 /// Ported from upstream <c>CaptureCheck.swift</c>.
 /// </summary>
 public static class CaptureCheck
 {
+    public const string FrameworkName = "ScreenCaptureKit";
     public static readonly TimeSpan MatchWindow = TimeSpan.FromSeconds(15);
 
-    public static IReadOnlyList<RemoteCheckItem> EvaluateCapture(CaptureCheckScope scope, string fallback)
+    public static RemoteCheckItem EvaluateFramework(
+        IReadOnlyList<string> linkers,
+        RemoteIdentity remote,
+        CaptureCheckRole role,
+        string frameworkName = FrameworkName)
+    {
+        if (linkers.Count == 0)
+        {
+            return new RemoteCheckItem(
+                RemoteCheckStatus.Fail,
+                "推流框架",
+                $"没有程序链接 {frameworkName}：{remote.LogName} 可能换了抓屏方式，推流日志会消失，{role.Loss}");
+        }
+
+        return new RemoteCheckItem(
+            RemoteCheckStatus.Ok,
+            "推流框架",
+            $"{frameworkName}：{string.Join("、", linkers)}");
+    }
+
+    public static IReadOnlyList<RemoteCheckItem> EvaluateCapture(CaptureCheckScope scope, CaptureCheckRole role)
     {
         var remote = scope.Remote;
         var audio = scope.Source.Audio;
@@ -106,7 +146,7 @@ public static class CaptureCheck
                     new RemoteCheckItem(
                         RemoteCheckStatus.Fail,
                         "推流日志",
-                        $"Snug 记到 {sessions.Count} 次远程，{remote.LogName} 日志里却没有一次可认的推流开始：写法可能变了，连接检测只剩{fallback}")
+                        $"Snug 记到 {sessions.Count} 次远程，{remote.LogName} 日志里却没有一次可认的推流开始：写法可能变了，{role.Loss}")
                 ];
         }
 

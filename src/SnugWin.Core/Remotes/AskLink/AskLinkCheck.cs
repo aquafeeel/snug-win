@@ -21,6 +21,7 @@ public sealed record AskLinkCheckFacts(
 public static class AskLinkCheck
 {
     private const string FallbackSignal = "浮窗（有时不出）";
+    private static readonly CaptureCheckRole Role = new CaptureCheckRole.Presence(FallbackSignal);
 
     public static IReadOnlyList<RemoteCheckItem> Evaluate(AskLinkCheckFacts facts)
     {
@@ -43,7 +44,7 @@ public static class AskLinkCheck
             RemoteCheck.Installed(remote, facts.Version, AskLinkRemote.VerifiedVersion, scope.Window),
             EvaluateProcess(facts)
         };
-        items.AddRange(CaptureCheck.EvaluateCapture(scope, FallbackSignal));
+        items.AddRange(CaptureCheck.EvaluateCapture(scope, Role));
         if (CaptureCheck.EvaluateDetection(scope, overlayLabel: "浮窗", fallback: FallbackSignal) is { } det)
             items.Add(det);
         return items;

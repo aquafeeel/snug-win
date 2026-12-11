@@ -7,6 +7,7 @@ using SnugWin.Core.Remote;
 using SnugWin.Core.Remotes.AskLink;
 using SnugWin.Core.Remotes.CrossDesk;
 using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Remotes.ToDesk;
 using SnugWin.Core.Session;
 using SnugWin.Core.Touch;
 using SnugWin.Windows.Windows;
@@ -277,12 +278,77 @@ public sealed class RemoteContractTests
             gesture == FingerGesture.HoldDrag ? new GestureOutcome(RightClicks: 1) : GestureOutcome.Standard(gesture);
     }
 
+    private sealed class ToDeskContractDriver : IRemoteContractDriver
+    {
+        public RemoteIdentity Identity => ToDeskRemote.Identity;
+        public bool NamesControllers => false;
+        public bool ReportsStreamedDisplay => true;
+        public string InjectorExecutableName => "ToDesk.exe";
+
+        public RemoteObservation Idle() => Signals(session: false, []);
+
+        public RemoteObservation Unreadable() =>
+            new ToDeskSignals(false, CaptureSample.Unknown).ToObservation();
+
+        public RemoteObservation Connected(IReadOnlyList<string> controllers) =>
+            Signals(session: true, [new CaptureStreamEvent.DisplayDescribed(1), new CaptureStreamEvent.CaptureStarted(1)]);
+
+        public RemoteObservation Streaming(uint displayId) =>
+            Signals(session: true, [new CaptureStreamEvent.DisplayDescribed(displayId), new CaptureStreamEvent.CaptureStarted(1)]);
+
+        public RemoteObservation? Reaching(IReadOnlySet<uint> listed, IReadOnlySet<uint> online) => null;
+
+        public IReadOnlyList<PointerEvent> TouchEvents(FingerGesture gesture)
+        {
+            var p = new PointD(200, 400);
+            switch (gesture)
+            {
+                case FingerGesture.Tap:
+                    return [new PointerEvent(PointerEventKind.LeftDown, p, 10), new PointerEvent(PointerEventKind.LeftUp, p, 10.03)];
+                case FingerGesture.HoldRelease:
+                case FingerGesture.Slide:
+                    return [];
+                case FingerGesture.HoldDrag:
+                    var drags = Enumerable.Range(1, 12)
+                        .Select(i => new PointerEvent(PointerEventKind.LeftDrag, new PointD(200, 400 - i * 12), 10 + i * 0.03));
+                    var end = new PointD(200, 256);
+                    return
+                    [
+                        new PointerEvent(PointerEventKind.LeftDown, p, 10),
+                        .. drags,
+                        new PointerEvent(PointerEventKind.LeftUp, end, 10.4),
+                        new PointerEvent(PointerEventKind.Move, end, 10.403)
+                    ];
+                default:
+                    return [];
+            }
+        }
+
+        public GestureOutcome Outcome(FingerGesture gesture) => gesture switch
+        {
+            FingerGesture.Tap => GestureOutcome.Standard(gesture),
+            FingerGesture.HoldRelease or FingerGesture.Slide => new GestureOutcome(),
+            FingerGesture.HoldDrag => new GestureOutcome(Scrolls: 1),
+            _ => new GestureOutcome()
+        };
+
+        private static RemoteObservation Signals(bool session, IReadOnlyList<CaptureStreamEvent> events)
+        {
+            var start = new DateTimeOffset(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
+            var streams = new CaptureStreams(ToDeskRemote.Capture.Audio);
+            for (int i = 0; i < events.Count; i++)
+                streams.Apply(new CaptureStreamRecord(start.AddSeconds(i * 0.1), events[i]));
+            return new ToDeskSignals(session, streams.Sample(start.AddSeconds(1))).ToObservation();
+        }
+    }
+
     private static readonly IRemoteContractDriver[] Drivers =
     [
         new UUContractDriver(),
         new CrossDeskContractDriver(),
         new AskLinkContractDriver(),
-        new RustDeskContractDriver()
+        new RustDeskContractDriver(),
+        new ToDeskContractDriver()
     ];
 
     public static IEnumerable<object[]> AllDrivers() => Drivers.Select(d => new object[] { d });

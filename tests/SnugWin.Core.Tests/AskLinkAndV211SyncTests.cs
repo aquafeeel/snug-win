@@ -5,6 +5,7 @@ using SnugWin.Core.Remote;
 using SnugWin.Core.Remotes.AskLink;
 using SnugWin.Core.Remotes.CrossDesk;
 using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Remotes.ToDesk;
 using SnugWin.Core.Session;
 using SnugWin.Windows.Display;
 using SnugWin.Windows.Sensing;
@@ -19,8 +20,8 @@ public sealed class AskLinkAndV211SyncTests
     [Fact]
     public void CaptureStreams_HandlesWithPictureAndSeparateStreamAndRunListing()
     {
-        // WithPicture (AskLink): sound output on the same stream still counts as picture
-        var askStreams = new CaptureStreams(CaptureAudio.WithPicture);
+        // NoSeparateStream (AskLink): sound output on the same stream still counts as picture
+        var askStreams = new CaptureStreams(CaptureAudio.NoSeparateStream);
         askStreams.Apply(new CaptureStreamRecord(T0, new CaptureStreamEvent.DisplayDescribed(1)));
         askStreams.Apply(new CaptureStreamRecord(T0, new CaptureStreamEvent.DisplayDescribed(5)));
         askStreams.Apply(new CaptureStreamRecord(T0, new CaptureStreamEvent.DisplayDescribed(59)));
@@ -69,7 +70,7 @@ public sealed class AskLinkAndV211SyncTests
     {
         // Mid-run join: stop arrives for a stream opened before the history window -> follow-up start within grace
         // must NOT fabricate ListedAtStart from mid-run switch enumeration.
-        var mid = new CaptureStreams(CaptureAudio.WithPicture);
+        var mid = new CaptureStreams(CaptureAudio.NoSeparateStream);
         mid.Apply(new CaptureStreamRecord(T0, new CaptureStreamEvent.CaptureStopped(0x99)));
         mid.Apply(new CaptureStreamRecord(T0.AddSeconds(0.5), new CaptureStreamEvent.DisplayDescribed(59)));
         mid.Apply(new CaptureStreamRecord(T0.AddSeconds(0.6), new CaptureStreamEvent.CaptureStarted(0xAA)));
@@ -92,12 +93,72 @@ public sealed class AskLinkAndV211SyncTests
             new CaptureStreamRecord(T0.AddSeconds(4), new CaptureStreamEvent.DisplayDescribed(30), ProcessId: 222),
             new CaptureStreamRecord(T0.AddSeconds(4.1), new CaptureStreamEvent.CaptureStarted(0x3), ProcessId: 222)
         };
-        var resumed = CaptureStreams.Resumed(history, live, processId: 222, CaptureAudio.WithPicture);
+        var resumed = CaptureStreams.Resumed(history, live, processId: 222, CaptureAudio.NoSeparateStream);
         Assert.Equal(30u, resumed.StreamingDisplay(T0.AddSeconds(5)));
 
         // When processId is null, history is ignored
-        var none = CaptureStreams.Resumed(history, Array.Empty<CaptureStreamRecord>(), processId: null, CaptureAudio.WithPicture);
+        var none = CaptureStreams.Resumed(history, Array.Empty<CaptureStreamRecord>(), processId: null, CaptureAudio.NoSeparateStream);
         Assert.False(none.IsActive(T0.AddSeconds(5)));
+    }
+
+    [Fact]
+    public void CaptureStreams_HasUnstoppedStream_TracksStoppedAndReleasedStreams()
+    {
+        var streams = new CaptureStreams(CaptureAudio.NoSeparateStream);
+        Assert.False(streams.HasUnstoppedStream);
+
+        streams.Apply(new CaptureStreamRecord(T0, new CaptureStreamEvent.DisplayDescribed(1)));
+        streams.Apply(new CaptureStreamRecord(T0.AddSeconds(0.1), new CaptureStreamEvent.CaptureStarted(0x1)));
+        Assert.True(streams.HasUnstoppedStream);
+
+        streams.Apply(new CaptureStreamRecord(T0.AddSeconds(5), new CaptureStreamEvent.CaptureStopped(0x1)));
+        Assert.False(streams.HasUnstoppedStream);
+
+        streams.Apply(new CaptureStreamRecord(T0.AddSeconds(6), new CaptureStreamEvent.CaptureStarted(0x2)));
+        Assert.True(streams.HasUnstoppedStream);
+        streams.Apply(new CaptureStreamRecord(T0.AddSeconds(9), new CaptureStreamEvent.Released(0x2)));
+        Assert.False(streams.HasUnstoppedStream);
+    }
+
+    [Fact]
+    public void CaptureCheck_EvaluateFrameworkAndCapture_AdaptMessageByRole()
+    {
+        var fakeRemote = new RemoteIdentity("甲", "甲", ["fake.exe"]);
+        var presence = new CaptureCheckRole.Presence("浮窗");
+        var displayOnly = new CaptureCheckRole.StreamedDisplayOnly();
+
+        var failPresence = CaptureCheck.EvaluateFramework(Array.Empty<string>(), fakeRemote, presence);
+        Assert.Equal(RemoteCheckStatus.Fail, failPresence.Status);
+        Assert.Contains("连接检测只剩浮窗", failPresence.Detail);
+
+        var failDisplayOnly = CaptureCheck.EvaluateFramework(Array.Empty<string>(), fakeRemote, displayOnly);
+        Assert.Equal(RemoteCheckStatus.Fail, failDisplayOnly.Status);
+        Assert.Contains("认不出推的屏", failDisplayOnly.Detail);
+        Assert.DoesNotContain("连接检测只剩", failDisplayOnly.Detail);
+
+        var okFramework = CaptureCheck.EvaluateFramework(["Contents/MacOS/Recorder"], fakeRemote, displayOnly);
+        Assert.Equal(RemoteCheckStatus.Ok, okFramework.Status);
+        Assert.Equal("ScreenCaptureKit：Contents/MacOS/Recorder", okFramework.Detail);
+
+        string[] snugLog =
+        [
+            $"[{T0.ToLocalTime():yyyy-MM-dd HH:mm:ss.fff}] [info] 检测到 甲 连入（overlay=否 capture=是 距上次在场 0.00s）",
+            $"[{T0.ToLocalTime():yyyy-MM-dd HH:mm:ss.fff}] [info] 会话：开始（控制端 读不到名字）"
+        ];
+        var scope = new CaptureCheckScope(
+            fakeRemote,
+            new CaptureSource("Recorder", CaptureAudio.NoSeparateStream),
+            process: null,
+            capture: Array.Empty<CaptureStreamRecord>(),
+            snugLog,
+            T0.AddHours(-1),
+            hours: 4,
+            Array.Empty<uint>());
+
+        var displayOnlyMissing = CaptureCheck.EvaluateCapture(scope, displayOnly);
+        Assert.Equal(RemoteCheckStatus.Fail, displayOnlyMissing[0].Status);
+        Assert.Contains("认不出推的屏", displayOnlyMissing[0].Detail);
+        Assert.DoesNotContain("连接检测只剩", displayOnlyMissing[0].Detail);
     }
 
     [Fact]
@@ -271,9 +332,9 @@ public sealed class AskLinkAndV211SyncTests
             "已开启的屏幕常驻，无人远程时也在线。",
             ReadyNotice.Confirm([]));
 
-        RemoteIdentity[] allWithRustDesk = [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity];
-        Assert.Equal("CrossDesk、连连控 需开启；UU远程、RustDesk 无需", ReadyNotice.Detail(allWithRustDesk));
-        Assert.Equal("UU远程、RustDesk", ReadyNotice.Why(allWithRustDesk).Reasons[1].Title);
+        RemoteIdentity[] allWithRustDesk = [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity, ToDeskRemote.Identity];
+        Assert.Equal("CrossDesk、连连控 需开启；UU远程、RustDesk、ToDesk 无需", ReadyNotice.Detail(allWithRustDesk));
+        Assert.Equal("UU远程、RustDesk、ToDesk", ReadyNotice.Why(allWithRustDesk).Reasons[1].Title);
     }
 
     private static MonitorSnapshot MakeMonitor(uint id, bool isPrimary) =>

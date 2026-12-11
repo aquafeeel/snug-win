@@ -829,7 +829,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
                                 <TextBlock Text="提前准备虚拟屏" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                                 <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                    <TextBlock x:Name="KeepScreensReadyDetailText" Text="CrossDesk、连连控 需开启；UU远程、RustDesk 无需" FontSize="11.5"
+                                    <TextBlock x:Name="KeepScreensReadyDetailText" Text="CrossDesk、连连控 需开启；UU远程、RustDesk、ToDesk 无需" FontSize="11.5"
                                                Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                     <views:HelpLinkControl x:Name="ReadyHelpLink" VerticalAlignment="Center"/>
                                 </WrapPanel>

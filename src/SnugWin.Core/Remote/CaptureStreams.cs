@@ -11,8 +11,9 @@ public enum CaptureAudio
 {
     /// <summary>Spawns a dedicated audio-only capture stream attached to the main display.</summary>
     SeparateStream,
-    /// <summary>Registers both video and audio outputs on the same capture stream.</summary>
-    WithPicture
+    /// <summary>No separate audio-only capture stream; every capture stream carries picture
+    /// (e.g., AskLink registers video and audio on one stream; ToDesk keeps audio outside capture).</summary>
+    NoSeparateStream
 }
 
 public sealed record CaptureSource(string ProcessName, CaptureAudio Audio);
@@ -116,6 +117,10 @@ public sealed class CaptureStreams
     public bool IsActive(DateTimeOffset now) =>
         _streams.Values.Any(s => s.IsAlive(now));
 
+    /// <summary>True when any started stream has not been stopped or released yet.</summary>
+    public bool HasUnstoppedStream =>
+        _streams.Values.Any(s => s.Stopped is null);
+
     public uint? StreamingDisplay(DateTimeOffset now)
     {
         StreamEntry? latest = null;
@@ -166,7 +171,7 @@ public sealed class CaptureStreams
     }
 
     private bool CarriesPicture(StreamEntry stream) =>
-        _audio == CaptureAudio.WithPicture || !stream.Sound;
+        _audio == CaptureAudio.NoSeparateStream || !stream.Sound;
 
     private void RecordStop(ulong streamId, DateTimeOffset timestamp)
     {

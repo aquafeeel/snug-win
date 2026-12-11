@@ -25,6 +25,7 @@ internal sealed class Remotes
     public CrossDeskRemoteAdapter CrossDesk { get; } = new();
     public AskLinkRemoteAdapter AskLink { get; } = new();
     public RustDeskRemoteAdapter RustDesk { get; } = new();
+    public ToDeskRemoteAdapter ToDesk { get; } = new();
     public IReadOnlyList<IRemoteAdapter> All { get; }
     public FitRemotes FitRemotes { get; }
     public IReadOnlyList<string> AllProcessNames { get; }
@@ -32,7 +33,7 @@ internal sealed class Remotes
 
     public Remotes()
     {
-        All = [UU, CrossDesk, AskLink, RustDesk];
+        All = [UU, CrossDesk, AskLink, RustDesk, ToDesk];
         FitRemotes = new FitRemotes(All.Select(a => a.Identity).ToArray(), DefaultFit);
         AllProcessNames = All
             .SelectMany(a => a.Identity.ProcessNames)

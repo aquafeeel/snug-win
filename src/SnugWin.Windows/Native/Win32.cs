@@ -744,6 +744,72 @@ public static unsafe partial class Win32
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool QueryFullProcessImageNameW(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct UNICODE_STRING
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr processHandle,
+        int processInformationClass,
+        IntPtr processInformation,
+        int processInformationLength,
+        out int returnLength);
+
+    public static string? GetProcessCommandLine(int pid)
+    {
+        if (pid <= 0) return null;
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle == IntPtr.Zero) return null;
+        try
+        {
+            const int ProcessCommandLineInformation = 60;
+            const int StatusSuccess = 0;
+            const int StatusInfoLengthMismatch = unchecked((int)0xC0000004);
+            const int StatusBufferTooSmall = unchecked((int)0xC0000023);
+            const int StatusBufferOverflow = unchecked((int)0x80000005);
+
+            int size = 1024;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                IntPtr buf = Marshal.AllocHGlobal(size);
+                try
+                {
+                    int status = NtQueryInformationProcess(handle, ProcessCommandLineInformation, buf, size, out int needed);
+                    if (status == StatusSuccess)
+                    {
+                        var us = Marshal.PtrToStructure<UNICODE_STRING>(buf);
+                        if (us.Length == 0 || us.Buffer == IntPtr.Zero)
+                            return string.Empty;
+                        return Marshal.PtrToStringUni(us.Buffer, us.Length / sizeof(char));
+                    }
+
+                    if (status is StatusInfoLengthMismatch or StatusBufferTooSmall or StatusBufferOverflow
+                        && needed > size && needed <= 65536)
+                    {
+                        size = needed;
+                        continue;
+                    }
+
+                    return null;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buf);
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     public static string GetWindowTitle(IntPtr hwnd)
     {
         int len = GetWindowTextLengthW(hwnd);

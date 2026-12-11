@@ -268,7 +268,7 @@
             </ListBox>
 
             <TextBlock Grid.Row="3" Margin="2,10,2,0" FontSize="11" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
-                       Text="提示：更换比例在线生效；UU远程 / RustDesk 切换一次屏幕再切回，CrossDesk（1.7.8+）/ 连连控 断开后 15 秒内重连即可同步精确点按。"/>
+                       Text="提示：更换比例在线生效；UU远程 / RustDesk / ToDesk 切换一次屏幕再切回，CrossDesk（1.7.8+）/ 连连控 断开后 15 秒内重连即可同步精确点按。"/>
         </Grid>
     </Grid>
 </Window>

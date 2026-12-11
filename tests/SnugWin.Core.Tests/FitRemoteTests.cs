@@ -7,6 +7,7 @@ using SnugWin.Core.Remote;
 using SnugWin.Core.Remotes.AskLink;
 using SnugWin.Core.Remotes.CrossDesk;
 using SnugWin.Core.Remotes.RustDesk;
+using SnugWin.Core.Remotes.ToDesk;
 using SnugWin.Core.Session;
 using Xunit;
 
@@ -120,9 +121,10 @@ public sealed class FitRemoteTests
 
         // Verify all registered runtime remotes produce valid FitRemotes resolution
         var runtimeRemotes = new FitRemotes(
-            [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity],
+            [UURemote.Identity, CrossDeskRemote.Identity, AskLinkRemote.Identity, RustDeskRemote.Identity, ToDeskRemote.Identity],
             UURemote.Identity);
         Assert.Equal(UURemote.Identity, runtimeRemotes.RemoteFor(phone));
         Assert.Equal(CrossDeskRemote.Identity, runtimeRemotes.RemoteFor(phone with { FitRemote = "crossdesk" }));
+        Assert.Equal(ToDeskRemote.Identity, runtimeRemotes.RemoteFor(phone with { FitRemote = "todesk" }));
     }
 }
