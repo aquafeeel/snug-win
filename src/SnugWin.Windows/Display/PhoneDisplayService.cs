@@ -35,7 +35,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     private readonly Dictionary<uint, UnconfirmedRequest> _unconfirmed = [];
     private readonly ConcurrentDictionary<uint, Screen> _ready = new();
     private readonly ConcurrentDictionary<uint, CherryMonitor> _retiring = new();
-    private readonly HashSet<string> _startupPhysicalDevices;
+    private readonly ConcurrentDictionary<string, byte> _observedPhysicalDevices = new(StringComparer.OrdinalIgnoreCase);
 
     public PhoneDisplayService(VirtualDisplayIpcClient? ipc = null, SnugPaths? paths = null)
         : this(ipc ?? new VirtualDisplayIpcClient(), paths, () => VirtualDisplayIpcClient.IsDriverPipeAvailable(), new()) { }
@@ -48,10 +48,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         _isPipeAvailable = isPipeAvailable;
         _topology = topology;
         _timeout = timeout ?? OnlineTimeout;
-        _startupPhysicalDevices = _topology.Active()
-            .Where(m => m.Cherry is null && !IsVirtualDisplayAdapter(m))
-            .Select(m => m.DeviceName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ObservePhysicalDisplays(_topology.Active());
     }
 
     public async Task CleanupOrphansAsync(CancellationToken ct = default)
@@ -134,7 +131,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     }
 
     private IReadOnlyList<(uint StableId, bool IsPrimary)> SnapshotNonCherryDisplays() =>
-        _topology.Active()
+        ActiveDisplays()
             .Where(m => m.Cherry is null)
             .Select(m => (m.StableId, m.IsPrimary))
             .ToArray();
@@ -559,10 +556,27 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     public bool IsAttachedToDesktop(uint displayId)
     {
         if (!_ready.TryGetValue(displayId, out var screen)) return false;
-        return _topology.Active().Any(m => m.Cherry == screen.Target);
+        return ActiveDisplays().Any(m => m.Cherry == screen.Target);
     }
 
     internal bool HasRetiring(uint displayId) => _retiring.ContainsKey(displayId);
+
+    private IReadOnlyList<MonitorSnapshot> ActiveDisplays()
+    {
+        var active = _topology.Active();
+        ObservePhysicalDisplays(active);
+        return active;
+    }
+
+    private void ObservePhysicalDisplays(IReadOnlyList<MonitorSnapshot> active)
+    {
+        foreach (var monitor in active)
+        {
+            if (monitor.Cherry is null && !IsVirtualDisplayAdapter(monitor)
+                && !_observedPhysicalDevices.ContainsKey(monitor.DeviceName))
+                _observedPhysicalDevices.TryAdd(monitor.DeviceName, 0);
+        }
+    }
 
     private static bool IsVirtualDisplayAdapter(MonitorSnapshot m) =>
         m.Cherry is not null
@@ -571,20 +585,20 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         || m.AdapterHardwareId.StartsWith(@"Root\", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// True only when UU's own virtual display is active AND every real monitor present at
-    /// startup has been detached (UU 超级屏). SnugWin then waits instead of re-adding screens.
+    /// True only when UU's own virtual display is active AND every real monitor previously
+    /// observed on this host has been detached (UU 超级屏). SnugWin then waits instead of re-adding screens.
     /// </summary>
     public bool IsRemoteExclusiveDisplayActive()
     {
-        if (_startupPhysicalDevices.Count == 0) return false;
-        var active = _topology.Active();
+        var active = ActiveDisplays();
+        if (_observedPhysicalDevices.IsEmpty) return false;
         bool uuActive = active.Any(m =>
             m.DeviceString.Contains("GameViewer Virtual Display Adapter", StringComparison.OrdinalIgnoreCase)
             || m.AdapterHardwareId.Contains("GameViewer", StringComparison.OrdinalIgnoreCase));
         bool realStillHere = active.Any(m => m.Cherry is null && !IsVirtualDisplayAdapter(m));
-        bool startupDisplaysGone = _startupPhysicalDevices.All(name =>
+        bool observedDisplaysGone = _observedPhysicalDevices.Keys.All(name =>
             active.All(m => !m.DeviceName.Equals(name, StringComparison.OrdinalIgnoreCase)));
-        return uuActive && !realStillHere && startupDisplaysGone;
+        return uuActive && !realStillHere && observedDisplaysGone;
     }
 
     /// <summary>
@@ -755,7 +769,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         return (others.FirstOrDefault(m => m.IsPrimary) ?? others.FirstOrDefault())?.WorkArea;
     }
 
-    public IReadOnlyList<OtherDisplay> OtherDisplays() => _topology.Active().Where(PhoneDisplayTopology.IsRestorable)
+    public IReadOnlyList<OtherDisplay> OtherDisplays() => ActiveDisplays().Where(PhoneDisplayTopology.IsRestorable)
         .Select(m => new OtherDisplay(m.StableId, m.DeviceName, m.FriendlyName, m.Mode, Bounds: m.Bounds)).ToList();
 
     public IReadOnlyList<RectD> ActiveSnugBounds() => _ready.Values

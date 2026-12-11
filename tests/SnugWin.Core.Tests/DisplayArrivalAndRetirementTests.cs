@@ -241,6 +241,47 @@ public sealed class DisplayArrivalAndRetirementTests
         Assert.NotNull(svc.BoundsOf(id));
     }
 
+    [Fact]
+    public async Task IsRemoteExclusiveDisplayActive_YieldsToSuperScreenWhenPhysicalMonitorAppearsAfterStartup()
+    {
+        var rig = new DisplayOwnershipFixture();
+        // Simulate autostart at lock screen / monitors powered off: zero physical monitors active at construction.
+        var svc = rig.Service();
+
+        // Physical display wakes up after logon; SnugWin creates its phone screen and observes the physical monitor.
+        var physical = DisplayOwnershipFixture.Monitor(@"\\.\DISPLAY1", primary: true);
+        rig.Desktop.Add(physical);
+        uint id = await svc.CreateAsync(ScreenFit.Standard);
+        Assert.True(svc.IsAttachedToDesktop(id));
+
+        // UU super-screen later takes over exclusively, detaching both physical and Cherry displays.
+        rig.Desktop.Clear();
+        rig.Desktop.Add(DisplayOwnershipFixture.Monitor("uu-super", adapter: @"Root\GameViewerIddDriver", primary: true)
+            with { DeviceString = "GameViewer Virtual Display Adapter" });
+        Assert.False(svc.IsAttachedToDesktop(id));
+        Assert.True(svc.IsRemoteExclusiveDisplayActive());
+        Assert.False(await svc.TryReactivateAsync(id, ScreenFit.Standard.BaseWidth));
+        Assert.False(svc.IsAttachedToDesktop(id));
+
+        // Physical display returns after UU super-screen ends: Cherry screen reattaches cleanly.
+        rig.Desktop.Clear();
+        rig.Desktop.Add(physical);
+        Assert.False(svc.IsRemoteExclusiveDisplayActive());
+        Assert.True(await svc.TryReactivateAsync(id, ScreenFit.Standard.BaseWidth));
+        Assert.True(svc.IsAttachedToDesktop(id));
+    }
+
+    [Fact]
+    public void IsRemoteExclusiveDisplayActive_RemainsFalseOnTrulyHeadlessHost()
+    {
+        var rig = new DisplayOwnershipFixture();
+        rig.Desktop.Add(DisplayOwnershipFixture.Monitor("uu-super", adapter: @"Root\GameViewerIddDriver", primary: true)
+            with { DeviceString = "GameViewer Virtual Display Adapter" });
+        var svc = rig.Service();
+
+        Assert.False(svc.IsRemoteExclusiveDisplayActive());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
