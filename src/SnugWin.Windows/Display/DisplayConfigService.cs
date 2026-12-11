@@ -153,14 +153,16 @@ public static unsafe class DisplayConfigService
 
     public static int? GetDpiScalePercent(AdapterLuid adapterLuid, uint sourceId) => ReadDpiScale(adapterLuid, sourceId)?.Current;
 
-    private static (DpiScaleRange Range, int Current)? ReadDpiScale(AdapterLuid adapterLuid, uint sourceId)
+    internal static (DpiScaleRange Range, int? Current)? ParseDpiScale(int minScaleRel, int curScaleRel, int maxScaleRel) =>
+        DpiScaleRange.FromRelative(minScaleRel, maxScaleRel) is { } range
+            ? (range, range.CurrentPercentAt(curScaleRel))
+            : null;
+
+    private static (DpiScaleRange Range, int? Current)? ReadDpiScale(AdapterLuid adapterLuid, uint sourceId)
     {
         var pkt = DpiQuery(adapterLuid, sourceId);
         if (Win32.DisplayConfigGetDeviceInfo(ref pkt) != 0) return null;
-        var range = DpiScaleRange.FromRelative(pkt.minScaleRel, pkt.maxScaleRel);
-        if (range is null) return null;
-        var current = range.PercentAt(pkt.curScaleRel) ?? range.CurrentPercentAt(pkt.curScaleRel);
-        return current is { } value ? (range, value) : null;
+        return ParseDpiScale(pkt.minScaleRel, pkt.curScaleRel, pkt.maxScaleRel);
     }
 
     public static bool SetDpiScalePercent(AdapterLuid adapterLuid, uint sourceId, int targetPercent)

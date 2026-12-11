@@ -433,7 +433,7 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
         await EnsureNonCherryIntactAsync(baselineNonCherry, _topology.Active(), ct).ConfigureAwait(false);
         var activeCherry = _topology.Active()
             .Where(m => m.Cherry is not null)
-            .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}")
+            .Select(m => $"{m.DeviceName}:#{m.Cherry!.DriverId}:pri={m.IsPrimary}:dpi={m.DpiRange is not null}")
             .ToArray();
         Log.Warn($"Cherry 手机屏 #{target.DriverId} 桌面上线超时（attachedName={attachedName ?? "null"}, activeCherry=[{string.Join(";", activeCherry)}]）");
         throw new PhoneScreenException(PhoneScreenErrorKind.NeverOnline);
@@ -693,6 +693,11 @@ public sealed class PhoneDisplayService : IPhoneDisplays, IAsyncDisposable
     private async Task ApplyScaleAsync(MonitorSnapshot current, int requested, Func<MonitorSnapshot?> readSize, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (current.DpiRange is null)
+        {
+            current = await PollAsync(() => readSize() is { DpiRange: not null } m ? m : null, _timeout, ct).ConfigureAwait(false)
+                ?? throw Failed("无法确认手机屏支持的缩放档位");
+        }
         int dpi = current.ResolveDpiScalePercent(requested) ?? throw Failed("无法确认手机屏支持的缩放档位");
         if (dpi != requested) Log.Info($"Cherry 手机屏 #{current.Cherry!.DriverId} 请求 {requested}% 缩放，最接近的支持档位为 {dpi}%");
         if (current.Mode.DpiScalePercent == dpi) return;
