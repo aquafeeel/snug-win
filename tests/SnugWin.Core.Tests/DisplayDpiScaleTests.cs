@@ -52,6 +52,8 @@ public sealed class DisplayDpiScaleTests
         Assert.Equal(-2, range.RelativeFor(200));
         Assert.Equal(225, range.NearestPercent(215));
         Assert.Null(range.PercentAt(3));
+        Assert.Equal(400, range.CurrentPercentAt(3));
+        Assert.Equal(200, DpiScaleRange.FromRelative(-1, 2)!.CurrentPercentAt(3));
         Assert.Null(range.RelativeFor(400));
         Assert.Null(DpiScaleRange.FromRelative(0, -1));
         Assert.Null(DpiScaleRange.FromRelative(int.MinValue, int.MaxValue));
