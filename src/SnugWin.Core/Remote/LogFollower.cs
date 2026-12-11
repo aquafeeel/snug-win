@@ -14,11 +14,18 @@ public sealed class LogFollower
 {
     public const long InitialWindow = 1L << 20; // 1 MiB
 
+    private readonly long? _initialWindow;
     private bool _started;
     private ulong? _fileId;
     private long _offset;
     private bool _skippingPartial;
     private byte[] _pending = Array.Empty<byte>();
+
+    /// <param name="initialWindow">Bytes from file end to start reading on first tick, or <c>null</c> to read from offset 0.</param>
+    public LogFollower(long? initialWindow = InitialWindow)
+    {
+        _initialWindow = initialWindow;
+    }
 
     /// <summary>
     /// Given the current file identity and byte length, returns the <c>(Offset, Count)</c>
@@ -31,7 +38,7 @@ public sealed class LogFollower
         if (!_started)
         {
             _started = true;
-            _offset = size > InitialWindow ? size - InitialWindow : 0;
+            _offset = _initialWindow is { } window && size > window ? size - window : 0;
             _skippingPartial = _offset > 0;
         }
         else if (fileId != _fileId || size < _offset)

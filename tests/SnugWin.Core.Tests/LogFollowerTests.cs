@@ -26,6 +26,15 @@ public sealed class LogFollowerTests
     }
 
     [Fact]
+    public void FirstReadWhole_ReadsFromOffsetZeroWhenInitialWindowIsNull()
+    {
+        var whole = new LogFollower(initialWindow: null);
+        long size = LogFollower.InitialWindow + 100;
+        Assert.Equal((0L, (int)size), whole.NextRange(7, size));
+        Assert.Equal(["第一行"], whole.Feed(Bytes("第一行\n")));
+    }
+
+    [Fact]
     public void PartialHeadSpansReads_DiscardsUntilFirstNewlineAcrossChunks()
     {
         var follower = new LogFollower();
@@ -106,6 +115,13 @@ public sealed class LogFollowerTests
             Assert.Empty(tail.Poll());
             File.AppendAllText(logPath, "after-seek\n", utf8NoBom);
             Assert.Equal(["after-seek"], tail.Poll());
+
+            // initialWindow: null reads entire file even beyond 1 MiB
+            string largePath = Path.Combine(tempDir, "large.log");
+            string padding = new('x', (int)LogFollower.InitialWindow + 64);
+            File.WriteAllText(largePath, $"first-line\n{padding}\nlast-line\n", utf8NoBom);
+            var fullTail = new LogTail(largePath, initialWindow: null);
+            Assert.Equal(["first-line", padding, "last-line"], fullTail.Poll());
         }
         finally
         {

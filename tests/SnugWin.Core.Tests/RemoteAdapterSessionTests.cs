@@ -402,7 +402,7 @@ public sealed class RemoteAdapterSessionTests
             digest.Detections.Select(d => d.Timestamp).ToArray(),
             remote,
             "开推",
-            "认推流屏",
+            "日志写法可能改了（判在场不受影响，认推流屏会受影响）",
             "用手机连一次",
             hours: 3,
             timeZone: tz);
@@ -414,7 +414,7 @@ public sealed class RemoteAdapterSessionTests
             digest.Detections.Select(d => d.Timestamp).ToArray(),
             remote,
             "开推",
-            "认推流屏",
+            "日志写法可能改了（判在场不受影响，认推流屏会受影响）",
             "用手机连一次",
             hours: 3,
             timeZone: tz);

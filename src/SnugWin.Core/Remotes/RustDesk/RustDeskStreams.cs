@@ -26,6 +26,10 @@ public sealed class RustDeskStreams
     {
         switch (ev)
         {
+            case RustDeskLogEvent.ServerStarted:
+                Reset();
+                break;
+
             case RustDeskLogEvent.StreamStarted s:
                 _active.Add(s.Monitor);
                 break;

@@ -5,7 +5,7 @@ using SnugWin.Core.Touch;
 namespace SnugWin.Core.Remotes.RustDesk;
 
 /// <summary>
-/// RustDesk mouse-event normalizer for mobile Touch mode:
+/// RustDesk mouse-event normalizer for mobile Touch mode (verified against RustDesk 1.5.5):
 /// - Places presses/releases at the last moved/dragged cursor position (enigo reads stale OS cursor when mouse_down follows move_mouse immediately).
 /// - Treats left press + release without movement as an already-recognized mobile tap (preserving press time on late releases).
 /// - Treats left press + movement as a slide.

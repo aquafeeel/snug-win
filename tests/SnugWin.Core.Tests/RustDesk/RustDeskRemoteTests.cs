@@ -11,6 +11,7 @@ public sealed class RustDeskRemoteTests
     public void Identity_MatchesInjectorProcessAndProperties()
     {
         var identity = RustDeskRemote.Identity;
+        Assert.Equal("1.5.5", RustDeskRemote.VerifiedVersion);
         Assert.Equal("RustDesk", identity.LogName);
         Assert.Equal("RustDesk", identity.DisplayName);
         Assert.Contains("rustdesk.exe", identity.ProcessNames, StringComparer.OrdinalIgnoreCase);
@@ -26,31 +27,57 @@ public sealed class RustDeskRemoteTests
     }
 
     [Fact]
-    public void Presence_RequiresAuthorizedConnectionsOrActiveLogStreams()
+    public void Presence_RequiresActiveVideoStream()
     {
-        Assert.True(RustDeskRemote.Observation(connections: 2, streamed: null).Present);
-        Assert.False(RustDeskRemote.Observation(connections: 0, streamed: null).Present);
+        Assert.False(RustDeskRemote.Observation(new RustDeskStreams(), readable: true).Present);
 
-        var unreadable = RustDeskRemote.Observation(connections: null, streamed: null);
-        Assert.False(unreadable.Present);
-        Assert.Equal("桌面连接=读不到", unreadable.Evidence);
-        Assert.Empty(RustDeskRemote.Observation(connections: 1, streamed: null).Controllers);
-
-        var streamFallback = RustDeskRemote.ObservationFromStreams(activeStreams: 1, streamed: 101u);
-        Assert.True(streamFallback.Present);
-        Assert.Equal(101u, streamFallback.StreamedDisplay);
-        Assert.Equal("日志推流=1（IPC已退避） 推流=#101", streamFallback.Evidence);
-        Assert.False(RustDeskRemote.ObservationFromStreams(activeStreams: 0, streamed: 101u).Present);
-        Assert.Null(RustDeskRemote.ObservationFromStreams(activeStreams: 0, streamed: 101u).StreamedDisplay);
+        var one = Streams(new RustDeskLogEvent.StreamStarted(0));
+        var obs = RustDeskRemote.Observation(one, readable: true);
+        Assert.True(obs.Present);
+        Assert.Empty(obs.Controllers);
+        Assert.Null(obs.StreamedDisplay);
+        Assert.Equal("推流=1路", obs.Evidence);
     }
 
     [Fact]
-    public void StreamedOnlyWhilePresent()
+    public void Streamed_ReportsDisplayOnlyWhenSingleStreamAndAnnotated()
     {
-        var watching = RustDeskRemote.Observation(connections: 1, streamed: 126u);
-        Assert.Equal(126u, watching.StreamedDisplay);
-        Assert.Equal("桌面连接=1 推流=#126", watching.Evidence);
-        Assert.Null(RustDeskRemote.Observation(connections: 0, streamed: 126u).StreamedDisplay);
-        Assert.Null(RustDeskRemote.Observation(connections: null, streamed: 126u).StreamedDisplay);
+        var watching = Streams(
+            new RustDeskLogEvent.StreamStarted(2),
+            new RustDeskLogEvent.StreamDisplay(2, 126u));
+        var obs = RustDeskRemote.Observation(watching, readable: true);
+        Assert.Equal(126u, obs.StreamedDisplay);
+        Assert.Equal("推流=1路 #126", obs.Evidence);
+
+        var two = Streams(
+            new RustDeskLogEvent.StreamStarted(2),
+            new RustDeskLogEvent.StreamDisplay(2, 126u),
+            new RustDeskLogEvent.StreamStarted(0));
+        var obsTwo = RustDeskRemote.Observation(two, readable: true);
+        Assert.True(obsTwo.Present);
+        Assert.Null(obsTwo.StreamedDisplay);
+        Assert.Equal("推流=2路", obsTwo.Evidence);
+    }
+
+    [Fact]
+    public void Unreadable_ReturnsAbsentEvenWhenStreamsCached()
+    {
+        var watching = Streams(
+            new RustDeskLogEvent.StreamStarted(2),
+            new RustDeskLogEvent.StreamDisplay(2, 126u));
+        var obs = RustDeskRemote.Observation(watching, readable: false);
+        Assert.False(obs.Present);
+        Assert.Null(obs.StreamedDisplay);
+        Assert.Equal("日志读不到", obs.Evidence);
+
+        Assert.Contains(@"%APPDATA%\RustDesk\log", RustDeskRemote.UnwritableLogs([@"%APPDATA%\RustDesk\log"]));
+    }
+
+    private static RustDeskStreams Streams(params RustDeskLogEvent[] events)
+    {
+        var s = new RustDeskStreams();
+        foreach (var ev in events)
+            s.Take(ev);
+        return s;
     }
 }

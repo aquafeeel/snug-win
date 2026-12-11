@@ -233,21 +233,25 @@ public sealed class RemoteContractTests
         public bool ReportsStreamedDisplay => true;
         public string InjectorExecutableName => "rustdesk.exe";
 
-        public RemoteObservation Idle() => RustDeskRemote.Observation(connections: 0, streamed: null);
-        public RemoteObservation Unreadable() => RustDeskRemote.Observation(connections: null, streamed: null);
-        public RemoteObservation Connected(IReadOnlyList<string> controllers) => RustDeskRemote.Observation(connections: 1, streamed: null);
+        public RemoteObservation Idle() => Observation([]);
+        public RemoteObservation Unreadable() => Observation([StartedLine], readable: false);
+        public RemoteObservation Connected(IReadOnlyList<string> controllers) => Observation([StartedLine]);
 
-        public RemoteObservation Streaming(uint displayId)
+        public RemoteObservation Streaming(uint displayId) =>
+            Observation(
+            [
+                StartedLine,
+                $"[2026-12-03 19:07:23.700100 -08:00] DEBUG [src/server/video_service.rs:487] #displays=3, current=2, origin: (-1080, 0), width=2160, height=4680, cpus=15/15, name:{displayId}"
+            ]);
+
+        private const string StartedLine = "[2026-12-03 19:07:23.700000 -08:00] INFO [src/server/video_service.rs:1043] new video service: monitor2";
+
+        private static RemoteObservation Observation(IEnumerable<string> log, bool readable = true)
         {
             var streams = new RustDeskStreams();
-            string[] log =
-            [
-                "[2026-12-03 19:07:23.700000 -08:00] INFO [src/server/video_service.rs:1043] new video service: monitor2",
-                $"[2026-12-03 19:07:23.700100 -08:00] DEBUG [src/server/video_service.rs:487] #displays=3, current=2, origin: (-1080, 0), width=2160, height=4680, cpus=15/15, name:{displayId}"
-            ];
             foreach (string line in log)
                 streams.Take(line);
-            return RustDeskRemote.Observation(connections: 1, streamed: streams.Streamed);
+            return RustDeskRemote.Observation(streams, readable);
         }
 
         public RemoteObservation? Reaching(IReadOnlySet<uint> listed, IReadOnlySet<uint> online) => null;

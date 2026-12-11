@@ -197,7 +197,7 @@ public static class CrossDeskCheck
             detected,
             CrossDeskRemote.Identity,
             eventLabel: "开始共享",
-            affects: "认屏",
+            withoutEvents: "日志写法可能改了（判在场不受影响，认屏会受影响）",
             retry: "用手机连一次（切到 Snug 的屏）",
             hours: f.Hours,
             timeZone: f.TimeZone);

@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32;
 
@@ -34,9 +36,9 @@ public static class RustDeskHost
         "config",
         "RustDesk2.toml");
 
-    public static IReadOnlyList<string> CandidateLogDirectories()
+    public static IReadOnlyList<string> UserLogDirectories()
     {
-        var list = new List<string>();
+        var list = new List<string>(2);
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (!string.IsNullOrWhiteSpace(appData))
         {
@@ -44,6 +46,12 @@ public static class RustDeskHost
             list.Add(baseDir);
             list.Add(Path.Combine(baseDir, "server"));
         }
+        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static IReadOnlyList<string> CandidateLogDirectories()
+    {
+        var list = new List<string>(UserLogDirectories());
 
         string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         if (string.IsNullOrWhiteSpace(winDir))
@@ -66,6 +74,80 @@ public static class RustDeskHost
         CandidateLogDirectories()
             .Select(dir => Path.Combine(dir, "RustDesk_rCURRENT.log"))
             .ToArray();
+
+    public static string AbbreviatePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return path;
+
+        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (!string.IsNullOrWhiteSpace(appData) && path.StartsWith(appData, StringComparison.OrdinalIgnoreCase))
+        {
+            string tail = path[appData.Length..];
+            if (tail.Length == 0 || tail[0] == Path.DirectorySeparatorChar || tail[0] == Path.AltDirectorySeparatorChar)
+                return "%APPDATA%" + tail;
+        }
+        return path;
+    }
+
+    /// <summary>
+    /// Returns existing user log directories that are not writable by the current identity
+    /// (missing directories are omitted because RustDesk creates them on startup).
+    /// </summary>
+    public static IReadOnlyList<string> FindUnwritableLogDirectories(IEnumerable<string>? directories = null)
+    {
+        var unwritable = new List<string>();
+        foreach (string dir in directories ?? UserLogDirectories())
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+                continue;
+
+            if (!IsDirectoryWritable(dir))
+                unwritable.Add(AbbreviatePath(dir));
+        }
+        return unwritable;
+    }
+
+    internal static bool IsDirectoryWritable(string dir)
+    {
+        try
+        {
+            var info = new DirectoryInfo(dir);
+            var acl = info.GetAccessControl(AccessControlSections.Access);
+            var rules = acl.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier));
+            using var identity = WindowsIdentity.GetCurrent();
+            var principal = new WindowsPrincipal(identity);
+            var userSid = identity.User;
+
+            bool allowed = false;
+            foreach (FileSystemAccessRule rule in rules)
+            {
+                if (rule.IdentityReference is not SecurityIdentifier sid)
+                    continue;
+
+                bool applies = (userSid is not null && sid.Equals(userSid)) || principal.IsInRole(sid);
+                if (!applies)
+                    continue;
+
+                bool coversCreate = (rule.FileSystemRights & (FileSystemRights.CreateFiles | FileSystemRights.WriteData)) != 0;
+                if (!coversCreate)
+                    continue;
+
+                if (rule.AccessControlType == AccessControlType.Deny)
+                    return false;
+
+                if (rule.AccessControlType == AccessControlType.Allow)
+                    allowed = true;
+            }
+
+            return allowed;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException or PrivilegeNotHeldException)
+        {
+            return false;
+        }
+    }
 
     public static IReadOnlyList<string> CandidateConfigPaths()
     {
@@ -91,15 +173,14 @@ public static class RustDeskHost
     }
 
     /// <summary>
-    /// Reads <c>RustDesk_r*.log</c> files modified at or after <paramref name="since"/> across all
-    /// candidate directories. Missing or inaccessible directories/files are silently skipped.
+    /// Reads <c>RustDesk_r*.log</c> files modified at or after <paramref name="since"/> per candidate directory,
+    /// returning one chronologically ordered line list per listed directory.
     /// Returns <c>null</c> only if no candidate directory could be listed at all.
     /// </summary>
-    public static IReadOnlyList<string>? ReadLogLines(DateTimeOffset since, IEnumerable<string>? directories = null)
+    public static IReadOnlyList<IReadOnlyList<string>>? ReadLogLines(DateTimeOffset since, IEnumerable<string>? directories = null)
     {
         var dirs = directories ?? CandidateLogDirectories();
-        var files = new List<(string Path, DateTime ModifiedUtc)>();
-        bool listed = false;
+        var logs = new List<IReadOnlyList<string>>();
 
         foreach (string dir in dirs)
         {
@@ -112,7 +193,7 @@ public static class RustDeskHost
                     continue;
 
                 var entries = Directory.EnumerateFiles(dir, "RustDesk_r*.log");
-                listed = true;
+                var files = new List<(string Path, DateTime ModifiedUtc)>();
                 foreach (string file in entries)
                 {
                     try
@@ -126,6 +207,31 @@ public static class RustDeskHost
                         // skip inaccessible file metadata
                     }
                 }
+
+                var dirLines = new List<string>();
+                foreach (var (path, _) in files.OrderBy(f => f.ModifiedUtc))
+                {
+                    try
+                    {
+                        using var stream = new FileStream(
+                            path,
+                            FileMode.Open,
+                            FileAccess.Read,
+                            FileShare.ReadWrite | FileShare.Delete);
+                        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                        while (reader.ReadLine() is { } line)
+                        {
+                            if (line.Length > 0)
+                                dirLines.Add(line);
+                        }
+                    }
+                    catch
+                    {
+                        // skip unreadable rolling log cleanly
+                    }
+                }
+
+                logs.Add(dirLines);
             }
             catch (Exception ex) when (ex is DirectoryNotFoundException or UnauthorizedAccessException or SecurityException or IOException)
             {
@@ -133,33 +239,7 @@ public static class RustDeskHost
             }
         }
 
-        if (!listed)
-            return null;
-
-        var lines = new List<string>();
-        foreach (var (path, _) in files.OrderBy(f => f.ModifiedUtc))
-        {
-            try
-            {
-                using var stream = new FileStream(
-                    path,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete);
-                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                while (reader.ReadLine() is { } line)
-                {
-                    if (line.Length > 0)
-                        lines.Add(line);
-                }
-            }
-            catch
-            {
-                // skip unreadable rolling log cleanly
-            }
-        }
-
-        return lines;
+        return logs.Count == 0 ? null : logs;
     }
 
     public static string? ReadConfigReadOnly(IEnumerable<string>? candidatePaths = null)

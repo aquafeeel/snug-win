@@ -7,12 +7,13 @@ namespace SnugWin.Core.Remotes.RustDesk;
 
 /// <summary>
 /// RustDesk identity and observation builder (self-hosted ID / relay servers only;
-/// verified against RustDesk 1.5.3). Ported from upstream <c>RustDeskRemote.swift</c>.
+/// verified against RustDesk 1.5.5, log format unchanged from 1.5.3).
+/// Ported from upstream <c>RustDeskRemote.swift</c>.
 /// </summary>
 public static class RustDeskRemote
 {
     public const string BundleId = "com.carriez.rustdesk";
-    public const string VerifiedVersion = "1.5.3";
+    public const string VerifiedVersion = "1.5.5";
     public const string InjectorProcess = "RustDesk";
 
     public static readonly IReadOnlyList<string> ProcessNames =
@@ -50,31 +51,29 @@ public static class RustDeskRemote
         return string.Equals(fileName, InjectorProcess, StringComparison.OrdinalIgnoreCase);
     }
 
-    public static RemoteObservation Observation(int? connections, uint? streamed)
-    {
-        bool present = (connections ?? 0) > 0;
-        uint? shown = present ? streamed : null;
-        string countText = connections is { } c ? $"桌面连接={c}" : "桌面连接=读不到";
-        string evidence = shown is { } d ? $"{countText} 推流=#{d}" : countText;
-        return new RemoteObservation(
-            Present: present,
-            Controllers: Array.Empty<string>(),
-            StreamedDisplay: shown,
-            Evidence: evidence,
-            UnreachableDisplays: null);
-    }
+    public static string UnwritableLogs(IReadOnlyList<string> directories) =>
+        $"{string.Join("、", directories)} 写不进（多半目录权限异常或被高权限创建）：RustDesk 记不了日志，SnugWin 认不出它的远程，挪开或修复该目录权限后再重开 RustDesk 即可";
 
     /// <summary>
-    /// Fallback observation used on Windows RustDesk 1.5.3+ when the named-pipe server rejects
-    /// external client executables (<c>authorize_windows_main_ipc_connection</c>), deriving session
-    /// presence from active <see cref="RustDeskStreams"/> tracked in controlled-host logs.
+    /// Builds a neutral observation from merged controlled-host log streams.
+    /// Any active video stream establishes presence; unreadable or unwritable logs never report present.
     /// </summary>
-    public static RemoteObservation ObservationFromStreams(int activeStreams, uint? streamed)
+    public static RemoteObservation Observation(RustDeskStreams streams, bool readable, uint? resolvedDisplay = null)
     {
-        bool present = activeStreams > 0;
-        uint? shown = present ? streamed : null;
-        string baseEvidence = $"日志推流={activeStreams}（IPC已退避）";
-        string evidence = shown is { } d ? $"{baseEvidence} 推流=#{d}" : baseEvidence;
+        if (!readable)
+        {
+            return new RemoteObservation(
+                Present: false,
+                Controllers: Array.Empty<string>(),
+                StreamedDisplay: null,
+                Evidence: "日志读不到",
+                UnreachableDisplays: null);
+        }
+
+        bool present = streams.Active.Count > 0;
+        uint? shown = streams.Active.Count == 1 ? (resolvedDisplay ?? streams.Streamed) : null;
+        string baseEvidence = $"推流={streams.Active.Count}路";
+        string evidence = shown is { } d ? $"{baseEvidence} #{d}" : baseEvidence;
         return new RemoteObservation(
             Present: present,
             Controllers: Array.Empty<string>(),

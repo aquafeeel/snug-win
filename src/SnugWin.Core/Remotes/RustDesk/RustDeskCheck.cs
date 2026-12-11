@@ -5,22 +5,14 @@ using SnugWin.Core.Remote;
 
 namespace SnugWin.Core.Remotes.RustDesk;
 
-public abstract record RustDeskCheckConnections
-{
-    public sealed record Count(int Value) : RustDeskCheckConnections;
-    public sealed record NotListening(bool Running) : RustDeskCheckConnections;
-    public sealed record AuthRejected(string Reason) : RustDeskCheckConnections;
-    public sealed record Unreadable(string Reason) : RustDeskCheckConnections;
-}
-
 public sealed record RustDeskCheckFacts(
     int Hours,
     DateTimeOffset Since,
     string? Version,
     IReadOnlyList<string> Programs,
     IReadOnlySet<string> FoundInProgram,
-    RustDeskCheckConnections Connections,
-    IReadOnlyList<string>? Log,
+    IReadOnlyList<string> UnwritableLogDirectories,
+    IReadOnlyList<IReadOnlyList<string>>? Log,
     IReadOnlyList<string> SnugLog,
     string? Config,
     IReadOnlyDictionary<string, uint>? DisplayNameMap = null,
@@ -28,9 +20,9 @@ public sealed record RustDeskCheckFacts(
 
 /// <summary>
 /// Compatibility self-check evaluator for RustDesk.
-/// Verifies binary presence, injector naming, IPC / stream-log fallback signals, log phrases,
-/// self-hosted server configuration (presence check only, never storing addresses/IDs),
-/// session correlation, and streamed displays.
+/// Verifies binary presence, injector naming, log-based session and display phrases,
+/// log directory writability, self-hosted server configuration (presence check only, never storing
+/// addresses/IDs), session correlation, and streamed displays.
 /// Ported from upstream <c>RustDeskCheck.swift</c>.
 /// </summary>
 public static class RustDeskCheck
@@ -38,33 +30,29 @@ public static class RustDeskCheck
     public static readonly TimeSpan RestartGap = TimeSpan.FromSeconds(2);
     public const string ServerOption = "custom-rendezvous-server";
 
-    public static string Describe(RustDeskCheckConnections connections) => connections switch
-    {
-        RustDeskCheckConnections.Count c => $"连接数：{c.Value}",
-        RustDeskCheckConnections.NotListening nl => $"连接数：IPC 没人听（RustDesk {(nl.Running ? "在运行" : "没在运行")}）",
-        RustDeskCheckConnections.AuthRejected ar => $"连接数：IPC 拒绝外部进程（{ar.Reason}，回退到日志推流）",
-        RustDeskCheckConnections.Unreadable u => $"连接数：问不到（{u.Reason}）",
-        _ => connections.ToString()
-    };
-
     public static IReadOnlyList<RemoteCheckItem> Evaluate(RustDeskCheckFacts f)
     {
         if (string.IsNullOrWhiteSpace(f.Version))
             return [RemoteCheck.NotInstalled(RustDeskRemote.Identity, RustDeskRemote.BundleId)];
 
-        var lines = f.Log?
-            .Select(l => RustDeskLogLine.Parse(l))
-            .Where(parsed => parsed is not null && parsed.Date >= f.Since)
-            .Select(parsed => parsed!)
-            .ToArray();
+        IReadOnlyList<RustDeskLogLine>? lines = f.Log is null
+            ? null
+            : RustDeskLogLine.Merged(
+                f.Log
+                    .Select(dirLines => (IReadOnlyList<RustDeskLogLine>)dirLines
+                        .Select(RustDeskLogLine.Parse)
+                        .Where(parsed => parsed is not null && parsed.Date >= f.Since)
+                        .Select(parsed => parsed!)
+                        .ToArray())
+                    .ToArray());
 
         var snug = new SnugLogDigest(f.SnugLog, f.Since, RustDeskRemote.Identity.LogName, f.TimeZone);
         var items = new List<RemoteCheckItem>
         {
             RemoteCheck.Installed(RustDeskRemote.Identity, f.Version, RustDeskRemote.VerifiedVersion, $"最近 {f.Hours} 小时"),
             EvaluateInjector(f),
-            EvaluateConnections(f),
-            EvaluatePhrases(f),
+            EvaluateSessionSignal(f),
+            EvaluateDisplaySignal(f),
             EvaluateServer(f),
             EvaluateSessions(lines, snug, f)
         };
@@ -139,69 +127,46 @@ public static class RustDeskCheck
             $"{string.Join("、", found)}：手势按它认操作来源");
     }
 
-    private static RemoteCheckItem EvaluateConnections(RustDeskCheckFacts f)
+    private static RemoteCheckItem EvaluateSessionSignal(RustDeskCheckFacts f)
     {
-        if (!f.FoundInProgram.Contains(RustDeskWire.Query))
+        var missing = RustDeskLogLine.SessionPhrases.Where(p => !f.FoundInProgram.Contains(p)).ToArray();
+        if (missing.Length > 0)
         {
             return new RemoteCheckItem(
                 RemoteCheckStatus.Fail,
                 "会话信号",
-                $"程序里找不到「{RustDeskWire.Query}」：RustDesk 改了本机 IPC，Snug 认不出远程（连接检测全部失效）");
+                $"程序里找不到 {string.Join("、", missing.Select(m => $"「{m}」"))}：日志改了写法，Snug 认不出远程（连接检测全部失效）");
         }
 
-        return f.Connections switch
+        if (f.UnwritableLogDirectories.Count > 0)
         {
-            RustDeskCheckConnections.Count c => new RemoteCheckItem(
-                RemoteCheckStatus.Ok,
-                "会话信号",
-                $"本机 IPC 问得到已授权的远程桌面连接数，Snug 按它判在场；此刻 {(c.Value == 0 ? "没人远程" : $"{c.Value} 个连接")}"),
-
-            RustDeskCheckConnections.NotListening { Running: true } => new RemoteCheckItem(
+            return new RemoteCheckItem(
                 RemoteCheckStatus.Fail,
                 "会话信号",
-                "RustDesk 开着，本机 IPC 却没人听：换了管道路径？Snug 认不出远程（连接检测全部失效）"),
+                RustDeskRemote.UnwritableLogs(f.UnwritableLogDirectories));
+        }
 
-            RustDeskCheckConnections.NotListening { Running: false } => new RemoteCheckItem(
-                RemoteCheckStatus.Warn,
-                "会话信号",
-                "RustDesk 没在运行，本机 IPC 没核对到：打开 RustDesk 再跑"),
-
-            RustDeskCheckConnections.AuthRejected ar => RustDeskLogLine.Phrases.All(p => f.FoundInProgram.Contains(p))
-                ? new RemoteCheckItem(
-                    RemoteCheckStatus.Info,
-                    "会话信号",
-                    $"本机 IPC 拒绝外部进程校验（{ar.Reason}），已自动退避并回退到被控端日志推流判在场")
-                : new RemoteCheckItem(
-                    RemoteCheckStatus.Fail,
-                    "会话信号",
-                    $"本机 IPC 拒绝外部进程校验（{ar.Reason}），且日志写法缺失，连接检测失效"),
-
-            RustDeskCheckConnections.Unreadable u => new RemoteCheckItem(
-                RemoteCheckStatus.Fail,
-                "会话信号",
-                $"本机 IPC 问不到连接数（{u.Reason}），Snug 认不出远程"),
-
-            _ => new RemoteCheckItem(
-                RemoteCheckStatus.Fail,
-                "会话信号",
-                "本机 IPC 状态未知")
-        };
+        return new RemoteCheckItem(
+            RemoteCheckStatus.Ok,
+            "会话信号",
+            $"Snug 按被控端日志里的开推、停推判在场，要认的 {RustDeskLogLine.SessionPhrases.Count} 段程序里都有");
     }
 
-    private static RemoteCheckItem EvaluatePhrases(RustDeskCheckFacts f)
+    private static RemoteCheckItem EvaluateDisplaySignal(RustDeskCheckFacts f)
     {
-        var missing = RustDeskLogLine.Phrases.Where(p => !f.FoundInProgram.Contains(p)).ToArray();
+        var missing = RustDeskLogLine.DisplayPhrases.Where(p => !f.FoundInProgram.Contains(p)).ToArray();
         if (missing.Length > 0)
         {
             return new RemoteCheckItem(
                 RemoteCheckStatus.Warn,
-                "日志写法",
-                $"程序里找不到 {string.Join("、", missing.Select(m => $"「{m}」"))}：日志改了写法，认推流屏和自检跟着失灵（判在场不受影响）");
+                "认屏信号",
+                $"程序里找不到 {string.Join("、", missing.Select(m => $"「{m}」"))}：认推流屏跟着失灵（判在场不受影响）");
         }
+
         return new RemoteCheckItem(
             RemoteCheckStatus.Ok,
-            "日志写法",
-            $"认推流屏和自检要认的 {RustDeskLogLine.Phrases.Count} 段程序里都有");
+            "认屏信号",
+            $"认推流屏要认的 {RustDeskLogLine.DisplayPhrases.Count} 段程序里都有");
     }
 
     private static RemoteCheckItem EvaluateSessions(
@@ -224,6 +189,11 @@ public static class RustDeskCheck
         {
             switch (line.Event)
             {
+                case RustDeskLogEvent.ServerStarted:
+                    active.Clear();
+                    idleSince = null;
+                    break;
+
                 case RustDeskLogEvent.StreamStarted s:
                     if (active.Count == 0 && (idleSince is null || line.Date - idleSince.Value > RestartGap))
                         began.Add(line.Date);
@@ -243,7 +213,7 @@ public static class RustDeskCheck
             snug.Detections.Select(d => d.Timestamp).ToArray(),
             RustDeskRemote.Identity,
             eventLabel: "开推",
-            affects: "认推流屏",
+            withoutEvents: "这几次远程多半在回看起点之前就开始了（判在场就靠这几句，写法改了 Snug 也记不到连入），回看久一点再跑",
             retry: "用手机连一次",
             hours: f.Hours,
             timeZone: f.TimeZone);

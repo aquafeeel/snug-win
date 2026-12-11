@@ -7,6 +7,8 @@ namespace SnugWin.Core.Remotes.RustDesk;
 
 public abstract record RustDeskLogEvent
 {
+    /// <summary>Primary IPC server listener started (<c>src/ipc.rs:776</c>); invalidates earlier streams.</summary>
+    public sealed record ServerStarted : RustDeskLogEvent;
     public sealed record StreamStarted(int Monitor) : RustDeskLogEvent;
     public sealed record StreamStopped(int Monitor) : RustDeskLogEvent;
     public sealed record StreamDisplay(
@@ -24,20 +26,73 @@ public abstract record RustDeskLogEvent
 /// </summary>
 public sealed record RustDeskLogLine(DateTimeOffset Date, RustDeskLogEvent Event)
 {
+    internal const string ServerStartedMarker = "Started ipc server at path: ";
     internal const string StreamStartedMarker = "new video service: monitor";
     internal const string StreamStoppedMarker = "stop video service: monitor";
     internal const string StreamDisplayMarker = "#displays=";
     internal const string DisplayNameMarker = ", name:";
     internal const string CurrentMonitorMarker = ", current=";
 
-    public static readonly IReadOnlyList<string> Phrases =
+    public static readonly IReadOnlyList<string> SessionPhrases =
     [
         "new video service: ",
         "stop video service: ",
+        "Started ipc",
+        " server at path: "
+    ];
+
+    public static readonly IReadOnlyList<string> DisplayPhrases =
+    [
         StreamDisplayMarker,
         CurrentMonitorMarker,
         DisplayNameMarker
     ];
+
+    /// <summary>
+    /// Merges multiple log streams chronologically while preserving intra-file line order
+    /// (resilient to wall-clock steps backward; equal timestamps favor earlier lists).
+    /// </summary>
+    public static IReadOnlyList<RustDeskLogLine> Merged(IReadOnlyList<IReadOnlyList<RustDeskLogLine>> logs)
+    {
+        if (logs.Count == 0)
+            return Array.Empty<RustDeskLogLine>();
+        if (logs.Count == 1)
+            return logs[0];
+
+        int total = 0;
+        foreach (var log in logs)
+            total += log.Count;
+        if (total == 0)
+            return Array.Empty<RustDeskLogLine>();
+
+        var result = new List<RustDeskLogLine>(total);
+        var indices = new int[logs.Count];
+        while (true)
+        {
+            int bestList = -1;
+            DateTimeOffset bestDate = default;
+            for (int i = 0; i < logs.Count; i++)
+            {
+                int idx = indices[i];
+                var list = logs[i];
+                if (idx >= list.Count)
+                    continue;
+                var d = list[idx].Date;
+                if (bestList < 0 || d < bestDate)
+                {
+                    bestList = i;
+                    bestDate = d;
+                }
+            }
+
+            if (bestList < 0)
+                break;
+
+            result.Add(logs[bestList][indices[bestList]++]);
+        }
+
+        return result;
+    }
 
     public static RustDeskLogLine? Parse(string? line) =>
         line is null ? null : Parse(line.AsSpan());
@@ -72,6 +127,9 @@ public sealed record RustDeskLogLine(DateTimeOffset Date, RustDeskLogEvent Event
 
     private static RustDeskLogEvent? ParseEvent(ReadOnlySpan<char> rest)
     {
+        if (rest.Contains(ServerStartedMarker, StringComparison.Ordinal))
+            return new RustDeskLogEvent.ServerStarted();
+
         if (TryParseNumberAfter(rest, StreamStartedMarker, out int startedMonitor))
             return new RustDeskLogEvent.StreamStarted(startedMonitor);
 

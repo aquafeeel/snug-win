@@ -260,7 +260,7 @@ public static class RemoteCheck
         IReadOnlyList<DateTimeOffset> detected,
         RemoteIdentity remote,
         string eventLabel,
-        string affects,
+        string withoutEvents,
         string retry,
         int hours,
         TimeZoneInfo? timeZone = null)
@@ -276,7 +276,7 @@ public static class RemoteCheck
                 : new RemoteCheckItem(
                     RemoteCheckStatus.Warn,
                     title,
-                    $"Snug 记到 {detected.Count} 次连入，{remote.DisplayName} 日志里一次「{eventLabel}」都没有：日志写法可能改了（判在场不受影响，{affects}会受影响）");
+                    $"Snug 记到 {detected.Count} 次连入，{remote.DisplayName} 日志里一次「{eventLabel}」都没有：{withoutEvents}");
         }
 
         var missed = began

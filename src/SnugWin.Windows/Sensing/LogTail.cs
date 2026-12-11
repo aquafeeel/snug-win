@@ -14,13 +14,14 @@ namespace SnugWin.Windows.Sensing;
 /// </summary>
 public sealed class LogTail
 {
-    private readonly LogFollower _follower = new();
+    private readonly LogFollower _follower;
 
     public string Path { get; }
 
-    public LogTail(string path)
+    public LogTail(string path, long? initialWindow = LogFollower.InitialWindow)
     {
         Path = path ?? throw new ArgumentNullException(nameof(path));
+        _follower = new LogFollower(initialWindow);
     }
 
     public IReadOnlyList<string> Poll()
